@@ -20,13 +20,13 @@ namespace Ropoly.Multiplayer
     [DisallowMultipleComponent]
     public sealed class OnlineMenuPresenter : MonoBehaviour
     {
-        private static readonly Color Backdrop = new(0.018f, 0.012f, 0.055f, 0.97f);
-        private static readonly Color Panel = new(0.075f, 0.045f, 0.14f, 1f);
-        private static readonly Color PanelLight = new(0.12f, 0.08f, 0.22f, 1f);
-        private static readonly Color Purple = new(0.31f, 0.18f, 0.63f, 1f);
-        private static readonly Color Mint = new(0.36f, 0.92f, 0.76f, 1f);
-        private static readonly Color Emerald = new(0.14f, 0.58f, 0.48f, 1f);
-        private static readonly Color Pink = new(0.94f, 0.23f, 0.58f, 1f);
+        private static readonly Color Backdrop = new(0.032f, 0.018f, 0.075f, 0.90f);
+        private static readonly Color Panel = new(0.082f, 0.052f, 0.165f, 0.94f);
+        private static readonly Color PanelLight = new(0.149f, 0.106f, 0.278f, 0.96f);
+        private static readonly Color Purple = new(0.427f, 0.231f, 0.878f, 1f);
+        private static readonly Color Mint = new(0.360f, 0.895f, 0.835f, 1f);
+        private static readonly Color Emerald = new(0.071f, 0.561f, 0.580f, 1f);
+        private static readonly Color Pink = new(0.784f, 0.137f, 0.282f, 1f);
 
         private OnlineGameService _service;
         private TMP_FontAsset _font;
@@ -80,13 +80,15 @@ namespace Ropoly.Multiplayer
             RectTransform localRect = localPlayButtonObject.transform as RectTransform;
             if (localRect != null)
             {
-                localRect.anchoredPosition = new Vector2(localRect.anchoredPosition.x, -38f);
+                localRect.sizeDelta = new Vector2(320f, 58f);
+                localRect.anchoredPosition = new Vector2(localRect.anchoredPosition.x, -46f);
             }
 
             TMP_Text localLabel = localPlayButtonObject.GetComponentInChildren<TMP_Text>(true);
             if (localLabel != null)
             {
                 localLabel.text = "LOCAL GAME";
+                localLabel.fontSize = 22f;
             }
 
             GameObject onlineButtonObject = Instantiate(
@@ -96,7 +98,8 @@ namespace Ropoly.Multiplayer
             RectTransform onlineRect = onlineButtonObject.transform as RectTransform;
             if (onlineRect != null)
             {
-                onlineRect.anchoredPosition = new Vector2(onlineRect.anchoredPosition.x, -138f);
+                onlineRect.sizeDelta = new Vector2(320f, 58f);
+                onlineRect.anchoredPosition = new Vector2(onlineRect.anchoredPosition.x, -118f);
             }
 
             SceneNavigationButton navigation = onlineButtonObject.GetComponent<SceneNavigationButton>();
@@ -112,9 +115,10 @@ namespace Ropoly.Multiplayer
             if (onlineLabel != null)
             {
                 onlineLabel.text = "ONLINE GAME";
+                onlineLabel.fontSize = 22f;
             }
 
-            RopolyUiTheme.ApplyButton(onlineButton, RopolyUiTheme.PositiveActionColor, usePill: true);
+            RopolyUiTheme.ApplyButton(onlineButton, RopolyUiTheme.PositiveActionColor);
 
             BuildOverlay(canvasTransform);
             _service.ConnectionStateChanged += HandleConnectionStateChanged;
@@ -207,7 +211,7 @@ namespace Ropoly.Multiplayer
                 new Vector2(-225f, -213f), new Vector2(180f, 46f), PanelLight, 17f, out _);
             leaveButton.onClick.AddListener(LeaveRoom);
 
-            _rulesButton = CreateButton("RulesButton", _lobbyPanel.transform, "⚙ RULES",
+            _rulesButton = CreateButton("RulesButton", _lobbyPanel.transform, "RULES",
                 new Vector2(-25f, -213f), new Vector2(180f, 46f), Purple, 17f, out _);
             _rulesButton.onClick.AddListener(OpenRulesDialog);
 
@@ -478,7 +482,7 @@ namespace Ropoly.Multiplayer
             button.targetGraphic = gameObject.GetComponent<Image>();
             labelText = CreateText("Label", gameObject.transform, label, fontSize, FontStyles.Bold,
                 TextAlignmentOptions.Center, Vector2.zero, size, Color.white);
-            RopolyUiTheme.ApplyButton(button, color, usePill: true);
+            RopolyUiTheme.ApplyButton(button, color, usePill: size.y <= 38f);
             return button;
         }
 

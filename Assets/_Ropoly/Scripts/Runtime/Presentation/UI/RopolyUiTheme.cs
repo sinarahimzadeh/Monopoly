@@ -5,21 +5,24 @@ using UnityEngine.UI;
 namespace Ropoly.Presentation.UI
 {
     /// <summary>
-    /// Shared procedural 9-sliced rounded UI sprites, color palette, and styling helpers
-    /// that replace flat sharp-cornered rectangles with cohesive rounded cards and pill buttons.
+    /// Shared modern midnight-glass UI palette, crisp SDF squircle/pill 9-slice sprites,
+    /// and consistent styling helpers across menus, HUD, and modals.
     /// </summary>
     public static class RopolyUiTheme
     {
-        public static readonly Color PanelBackground = new Color(0.082f, 0.058f, 0.165f, 0.96f);
-        public static readonly Color SubPanelBackground = new Color(0.055f, 0.038f, 0.115f, 0.85f);
-        public static readonly Color CardBackground = new Color(0.135f, 0.100f, 0.245f, 0.98f);
-        public static readonly Color ActiveCardBackground = new Color(0.245f, 0.195f, 0.435f, 1f);
-        public static readonly Color PrimaryActionColor = new Color(0.36f, 0.23f, 0.72f, 1f);
-        public static readonly Color PositiveActionColor = new Color(0.15f, 0.62f, 0.48f, 1f);
-        public static readonly Color SecondaryActionColor = new Color(0.19f, 0.15f, 0.34f, 1f);
-        public static readonly Color TradeActionColor = new Color(0.16f, 0.25f, 0.46f, 1f);
-        public static readonly Color DangerActionColor = new Color(0.76f, 0.20f, 0.34f, 1f);
-        public static readonly Color MintAccent = new Color(0.50f, 0.91f, 0.84f, 1f);
+        public static readonly Color PanelBackground = new Color(0.082f, 0.052f, 0.165f, 0.92f);
+        public static readonly Color SubPanelBackground = new Color(0.056f, 0.036f, 0.118f, 0.86f);
+        public static readonly Color CardBackground = new Color(0.128f, 0.088f, 0.248f, 0.94f);
+        public static readonly Color ActiveCardBackground = new Color(0.218f, 0.152f, 0.405f, 1f);
+        public static readonly Color DisabledCardBackground = new Color(0.072f, 0.050f, 0.145f, 0.82f);
+
+        public static readonly Color PrimaryActionColor = new Color(0.427f, 0.231f, 0.878f, 1f);
+        public static readonly Color PositiveActionColor = new Color(0.071f, 0.561f, 0.580f, 1f);
+        public static readonly Color SecondaryActionColor = new Color(0.149f, 0.106f, 0.278f, 0.96f);
+        public static readonly Color TradeActionColor = new Color(0.784f, 0.478f, 0.098f, 1f);
+        public static readonly Color DangerActionColor = new Color(0.784f, 0.137f, 0.282f, 1f);
+        public static readonly Color MintAccent = new Color(0.360f, 0.895f, 0.835f, 1f);
+        public static readonly Color MutedTextColor = new Color(0.68f, 0.64f, 0.82f, 1f);
 
         private static Sprite _panelSprite;
         private static Sprite _cardSprite;
@@ -27,50 +30,50 @@ namespace Ropoly.Presentation.UI
         private static Sprite _pillSprite;
 
         public static Sprite PanelSprite =>
-            _panelSprite ??= CreateRoundedSprite(
-                size: 128,
-                cornerRadius: 22f,
-                borderThickness: 2.0f,
-                topSheen: 1.04f,
-                bottomShade: 0.90f,
-                borderBoost: 1.28f,
-                borderAlpha: 0.24f,
-                sliceBorder: 26);
+            _panelSprite ??= CreateCrispRoundedSprite(
+                size: 256,
+                cornerRadius: 40f,
+                sliceBorder: 46,
+                topBrightness: 1.0f,
+                bottomBrightness: 0.97f,
+                rimBoost: 1.40f,
+                rimStrength: 0.20f,
+                borderWidth: 2.2f);
 
         public static Sprite CardSprite =>
-            _cardSprite ??= CreateRoundedSprite(
-                size: 96,
-                cornerRadius: 16f,
-                borderThickness: 1.6f,
-                topSheen: 1.05f,
-                bottomShade: 0.92f,
-                borderBoost: 1.32f,
-                borderAlpha: 0.26f,
-                sliceBorder: 20);
+            _cardSprite ??= CreateCrispRoundedSprite(
+                size: 192,
+                cornerRadius: 28f,
+                sliceBorder: 34,
+                topBrightness: 1.0f,
+                bottomBrightness: 0.975f,
+                rimBoost: 1.42f,
+                rimStrength: 0.22f,
+                borderWidth: 2.0f);
 
         public static Sprite ButtonSprite =>
-            _buttonSprite ??= CreateRoundedSprite(
-                size: 96,
-                cornerRadius: 16f,
-                borderThickness: 1.8f,
-                topSheen: 1.12f,
-                bottomShade: 0.84f,
-                borderBoost: 1.45f,
-                borderAlpha: 0.34f,
-                sliceBorder: 20);
+            _buttonSprite ??= CreateCrispRoundedSprite(
+                size: 192,
+                cornerRadius: 24f,
+                sliceBorder: 30,
+                topBrightness: 1.01f,
+                bottomBrightness: 0.955f,
+                rimBoost: 1.28f,
+                rimStrength: 0.22f,
+                borderWidth: 2.0f);
 
         public static Sprite PillSprite =>
-            _pillSprite ??= CreateRoundedSprite(
-                size: 96,
-                cornerRadius: 22f,
-                borderThickness: 1.8f,
-                topSheen: 1.12f,
-                bottomShade: 0.84f,
-                borderBoost: 1.45f,
-                borderAlpha: 0.34f,
-                sliceBorder: 24);
+            _pillSprite ??= CreateCrispRoundedSprite(
+                size: 192,
+                cornerRadius: 32f,
+                sliceBorder: 38,
+                topBrightness: 1.01f,
+                bottomBrightness: 0.955f,
+                rimBoost: 1.28f,
+                rimStrength: 0.22f,
+                borderWidth: 2.0f);
 
-        public static void ApplyPanel(Image image, Color? tint = null, bool addShadow = true)
+        public static void ApplyPanel(Image image, Color? tint = null, bool addShadow = false)
         {
             if (image == null)
             {
@@ -79,16 +82,13 @@ namespace Ropoly.Presentation.UI
 
             image.sprite = PanelSprite;
             image.type = Image.Type.Sliced;
-            image.pixelsPerUnitMultiplier = 1f;
+            image.pixelsPerUnitMultiplier = 2.0f;
             if (tint.HasValue)
             {
                 image.color = tint.Value;
             }
 
-            if (addShadow)
-            {
-                EnsureDropShadow(image.gameObject, new Color(0f, 0f, 0f, 0.45f), new Vector2(0f, -5f));
-            }
+            RemoveLegacyShadow(image.gameObject);
         }
 
         public static void ApplyCard(Image image, Color? tint = null, bool addShadow = false)
@@ -100,23 +100,20 @@ namespace Ropoly.Presentation.UI
 
             image.sprite = CardSprite;
             image.type = Image.Type.Sliced;
-            image.pixelsPerUnitMultiplier = 1.15f;
+            image.pixelsPerUnitMultiplier = 2.0f;
             if (tint.HasValue)
             {
                 image.color = tint.Value;
             }
 
-            if (addShadow)
-            {
-                EnsureDropShadow(image.gameObject, new Color(0f, 0f, 0f, 0.35f), new Vector2(0f, -3f));
-            }
+            RemoveLegacyShadow(image.gameObject);
         }
 
         public static void ApplyButton(
             Button button,
             Color? tint = null,
             bool usePill = false,
-            bool addShadow = true)
+            bool addShadow = false)
         {
             if (button == null)
             {
@@ -128,27 +125,29 @@ namespace Ropoly.Presentation.UI
             {
                 image.sprite = usePill ? PillSprite : ButtonSprite;
                 image.type = Image.Type.Sliced;
-                image.pixelsPerUnitMultiplier = usePill ? 1.1f : 1.15f;
+                image.pixelsPerUnitMultiplier = 2.0f;
                 if (tint.HasValue)
                 {
                     image.color = tint.Value;
                 }
+
+                RemoveLegacyShadow(image.gameObject);
             }
 
             button.transition = Selectable.Transition.ColorTint;
             ColorBlock colors = button.colors;
-            colors.normalColor = new Color(0.94f, 0.94f, 0.98f, 1f);
-            colors.highlightedColor = Color.white;
-            colors.pressedColor = new Color(0.76f, 0.76f, 0.84f, 1f);
+            colors.normalColor = Color.white;
+            colors.highlightedColor = new Color(1f, 1f, 1f, 1f);
+            colors.pressedColor = new Color(0.84f, 0.85f, 0.90f, 1f);
             colors.selectedColor = Color.white;
-            colors.disabledColor = new Color(0.45f, 0.45f, 0.54f, 0.55f);
-            colors.colorMultiplier = 1.12f;
+            colors.disabledColor = new Color(0.55f, 0.56f, 0.65f, 0.65f);
+            colors.colorMultiplier = 1f;
             colors.fadeDuration = 0.08f;
             button.colors = colors;
 
-            if (addShadow && image != null)
+            if (button.GetComponent<RopolyButtonAnimator>() == null)
             {
-                EnsureDropShadow(button.gameObject, new Color(0f, 0f, 0f, 0.38f), new Vector2(0f, -3f));
+                button.gameObject.AddComponent<RopolyButtonAnimator>();
             }
         }
 
@@ -175,7 +174,8 @@ namespace Ropoly.Presentation.UI
                     styledImages.Add(btnImage);
                 }
 
-                ApplyButton(btn);
+                bool compact = btn.transform is RectTransform btnRect && btnRect.rect.height <= 46f;
+                ApplyButton(btn, usePill: compact);
             }
 
             if (!includePanels)
@@ -192,7 +192,6 @@ namespace Ropoly.Presentation.UI
                     continue;
                 }
 
-                // Skip full-screen dark dimmed backdrops and tiny decorative bars/dividers
                 RectTransform rect = img.rectTransform;
                 if (img.color.a <= 0.02f)
                 {
@@ -222,32 +221,28 @@ namespace Ropoly.Presentation.UI
             }
         }
 
-        private static void EnsureDropShadow(GameObject target, Color color, Vector2 offset)
+        private static void RemoveLegacyShadow(GameObject target)
         {
             Shadow shadow = target.GetComponent<Shadow>();
-            if (shadow == null)
+            if (shadow != null && shadow.GetType() == typeof(Shadow))
             {
-                shadow = target.AddComponent<Shadow>();
+                Object.Destroy(shadow);
             }
-
-            shadow.effectColor = color;
-            shadow.effectDistance = offset;
-            shadow.useGraphicAlpha = true;
         }
 
-        private static Sprite CreateRoundedSprite(
+        private static Sprite CreateCrispRoundedSprite(
             int size,
             float cornerRadius,
-            float borderThickness,
-            float topSheen,
-            float bottomShade,
-            float borderBoost,
-            float borderAlpha,
-            int sliceBorder)
+            int sliceBorder,
+            float topBrightness,
+            float bottomBrightness,
+            float rimBoost,
+            float rimStrength,
+            float borderWidth)
         {
             Texture2D texture = new Texture2D(size, size, TextureFormat.RGBA32, mipChain: false)
             {
-                name = $"RopolyUiRounded_{size}_{cornerRadius:F0}",
+                name = $"RopolyModernUi_{size}_{cornerRadius:F0}",
                 filterMode = FilterMode.Bilinear,
                 wrapMode = TextureWrapMode.Clamp,
                 hideFlags = HideFlags.HideAndDontSave,
@@ -261,7 +256,7 @@ namespace Ropoly.Presentation.UI
             {
                 float py = y + 0.5f - half;
                 float verticalT = Mathf.Clamp01(y / (float)(size - 1));
-                float gradient = Mathf.Lerp(bottomShade, topSheen, verticalT);
+                float bodyShade = Mathf.Lerp(bottomBrightness, topBrightness, verticalT);
 
                 for (int x = 0; x < size; x++)
                 {
@@ -277,12 +272,14 @@ namespace Ropoly.Presentation.UI
                         continue;
                     }
 
-                    // Crisp subtle edge rim so every dark/colored card & button reads cleanly
-                    float edgeFactor = Mathf.Clamp01(1f - Mathf.Abs(dist + (borderThickness * 0.5f)) / (borderThickness * 0.7f));
-                    float brightness = Mathf.Lerp(gradient, Mathf.Min(1.25f, gradient * borderBoost), edgeFactor * borderAlpha * 3f);
-                    float finalRgb = Mathf.Clamp01(brightness * 0.90f);
+                    // Hairline inner perimeter rim with subtle top-highlight weighting (clean modern glass stroke)
+                    float rimCenter = -borderWidth * 0.65f;
+                    float rimMask = Mathf.Clamp01(1f - (Mathf.Abs(dist - rimCenter) / (borderWidth * 0.65f)));
+                    float topRimBias = Mathf.Lerp(0.55f, 1.15f, verticalT);
+                    float rimMix = rimMask * rimStrength * topRimBias;
 
-                    pixels[(y * size) + x] = new Color(finalRgb, finalRgb, Mathf.Min(1f, finalRgb * 1.02f), alpha);
+                    float lum = Mathf.Clamp01(Mathf.Lerp(bodyShade, Mathf.Min(1.0f, bodyShade * rimBoost), rimMix));
+                    pixels[(y * size) + x] = new Color(lum, lum, lum, alpha);
                 }
             }
 

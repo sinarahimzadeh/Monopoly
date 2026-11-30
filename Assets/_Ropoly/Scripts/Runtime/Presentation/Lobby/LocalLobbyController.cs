@@ -291,20 +291,22 @@ namespace Ropoly.Presentation.Lobby
             TMP_Text label = rulesObj.GetComponentInChildren<TMP_Text>(true);
             if (label != null)
             {
-                label.text = "⚙ RULES";
+                label.text = "RULES";
+                label.fontSize = 16f;
             }
 
             RectTransform startRect = _startButton.transform as RectTransform;
             RectTransform rulesRect = rulesObj.transform as RectTransform;
             if (startRect != null && rulesRect != null)
             {
-                rulesRect.sizeDelta = new Vector2(180f, 44f);
+                startRect.sizeDelta = new Vector2(startRect.sizeDelta.x, 54f);
+                rulesRect.sizeDelta = new Vector2(164f, 54f);
                 rulesRect.anchoredPosition = new Vector2(
-                    startRect.anchoredPosition.x,
-                    startRect.anchoredPosition.y + startRect.sizeDelta.y + 12f);
+                    74f,
+                    startRect.anchoredPosition.y);
             }
 
-            RopolyUiTheme.ApplyButton(_rulesButton, RopolyUiTheme.SecondaryActionColor, usePill: true);
+            RopolyUiTheme.ApplyButton(_rulesButton, RopolyUiTheme.SecondaryActionColor);
         }
 
         private void StyleGameInterface()
@@ -326,10 +328,23 @@ namespace Ropoly.Presentation.Lobby
                         headerImage.raycastTarget = false;
                     }
 
-                    Transform previewBadge = header.Find("PreviewBadge");
-                    if (previewBadge != null)
+                    HidePrototypeObject(header, "PreviewBadge");
+
+                    Transform backButtonTransform = header.Find("BackToMenuButton");
+                    if (backButtonTransform != null && backButtonTransform is RectTransform backRect)
                     {
-                        previewBadge.gameObject.SetActive(false);
+                        backRect.sizeDelta = new Vector2(172f, 40f);
+                        Button backButton = backButtonTransform.GetComponent<Button>();
+                        if (backButton != null)
+                        {
+                            RopolyUiTheme.ApplyButton(backButton, RopolyUiTheme.SecondaryActionColor, usePill: true);
+                        }
+
+                        TMP_Text backLabel = backButtonTransform.GetComponentInChildren<TMP_Text>(true);
+                        if (backLabel != null)
+                        {
+                            backLabel.fontSize = 13f;
+                        }
                     }
                 }
             }
@@ -337,16 +352,34 @@ namespace Ropoly.Presentation.Lobby
             if (_lobbyOverlay != null)
             {
                 RopolyUiTheme.StyleHierarchy(_lobbyOverlay.transform);
+
+                Transform lobbyPanel = _lobbyOverlay.transform.Find("LobbyPanel");
+                if (lobbyPanel != null)
+                {
+                    Image panelBg = lobbyPanel.GetComponent<Image>();
+                    if (panelBg != null)
+                    {
+                        RopolyUiTheme.ApplyPanel(panelBg, RopolyUiTheme.PanelBackground);
+                    }
+
+                    Outline oldOutline = lobbyPanel.GetComponent<Outline>();
+                    if (oldOutline != null)
+                    {
+                        Destroy(oldOutline);
+                    }
+
+                    HidePrototypeObject(lobbyPanel, "Footnote");
+                }
             }
 
             if (_startButton != null)
             {
-                RopolyUiTheme.ApplyButton(_startButton, RopolyUiTheme.PositiveActionColor, usePill: true);
+                RopolyUiTheme.ApplyButton(_startButton, RopolyUiTheme.PositiveActionColor);
             }
 
             if (_rulesButton != null)
             {
-                RopolyUiTheme.ApplyButton(_rulesButton, RopolyUiTheme.SecondaryActionColor, usePill: true);
+                RopolyUiTheme.ApplyButton(_rulesButton, RopolyUiTheme.SecondaryActionColor);
             }
 
             if (_matchHudPanel != null)
@@ -606,6 +639,12 @@ namespace Ropoly.Presentation.Lobby
                 _hudRows[index].Refresh(players[index], creature);
                 _hudRows[index].SetTurnActive(index == activePlayerIndex);
                 _hudRows[index].BindClick(index, HandlePlayerRowClicked);
+
+                if (_spawnedTokens[index] != null)
+                {
+                    _spawnedTokens[index].SetTurnActive(index == activePlayerIndex);
+                    _spawnedTokens[index].SetEliminated(players[index].IsEliminated);
+                }
             }
         }
 

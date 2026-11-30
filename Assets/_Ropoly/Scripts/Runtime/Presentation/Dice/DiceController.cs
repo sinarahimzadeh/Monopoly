@@ -1908,8 +1908,8 @@ namespace Ropoly.Presentation.Dice
             ConfigureActionButtonRect(_primaryButton, 106f);
             ConfigureActionButtonRect(_secondaryButton, 106f);
 
-            RopolyUiTheme.ApplyButton(_primaryButton, RopolyUiTheme.PrimaryActionColor, usePill: true);
-            RopolyUiTheme.ApplyButton(_secondaryButton, RopolyUiTheme.SecondaryActionColor, usePill: true);
+            RopolyUiTheme.ApplyButton(_primaryButton, RopolyUiTheme.PrimaryActionColor);
+            RopolyUiTheme.ApplyButton(_secondaryButton, RopolyUiTheme.SecondaryActionColor);
             SetDecisionMode(_secondaryButton != null && _secondaryButton.gameObject.activeSelf);
         }
 
@@ -1939,8 +1939,7 @@ namespace Ropoly.Presentation.Dice
 
             RopolyUiTheme.ApplyButton(
                 _primaryButton,
-                isPurchaseAction ? RopolyUiTheme.PositiveActionColor : RopolyUiTheme.PrimaryActionColor,
-                usePill: true);
+                isPurchaseAction ? RopolyUiTheme.PositiveActionColor : RopolyUiTheme.PrimaryActionColor);
 
             RectTransform primaryRect = _primaryButton.transform as RectTransform;
             if (primaryRect != null)
