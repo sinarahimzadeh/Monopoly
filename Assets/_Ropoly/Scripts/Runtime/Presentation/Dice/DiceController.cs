@@ -1507,6 +1507,7 @@ namespace Ropoly.Presentation.Dice
                     GameDialogKeys.ReportVacationBonus,
                     ("player", player.DisplayName),
                     ("amount", $"{bonus:N0}")));
+                _boardPreview.SpawnFloatingFeedback(player.BoardPosition, $"+${bonus:N0}", new Color(0.32f, 0.92f, 0.78f, 1f));
             }
             else
             {
@@ -1520,6 +1521,7 @@ namespace Ropoly.Presentation.Dice
                         GameDialogKeys.ReportPassedStart,
                         ("player", player.DisplayName),
                         ("amount", $"{cashAward:N0}")));
+                    _boardPreview.SpawnFloatingFeedback(0, $"+${cashAward:N0}", new Color(0.26f, 0.90f, 0.58f, 1f));
                 }
             }
 
@@ -1599,6 +1601,11 @@ namespace Ropoly.Presentation.Dice
                     ("amount", $"{payment.Amount:N0}"),
                     ("property", payment.PropertyDisplayName)));
             }
+
+            _boardPreview.SpawnFloatingFeedback(
+                payer.BoardPosition,
+                $"-${payment.Amount:N0}",
+                new Color(0.98f, 0.42f, 0.52f, 1f));
         }
 
         private void FinishPropertyDecision(string message)

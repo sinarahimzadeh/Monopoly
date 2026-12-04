@@ -81,7 +81,7 @@ namespace Ropoly.Presentation.Board
         {
             if (_wallMaterial == null)
             {
-                _wallMaterial = CreateMaterial(new Color(0.95f, 0.94f, 0.91f, 1f), "HouseWallMaterial");
+                _wallMaterial = CreateMaterial(new Color(0.99f, 0.97f, 0.92f, 1f), "HouseWallMaterial");
             }
 
             return _wallMaterial;
@@ -101,7 +101,7 @@ namespace Ropoly.Presentation.Board
         {
             if (_hotelBodyMaterial == null)
             {
-                _hotelBodyMaterial = CreateMaterial(new Color(0.88f, 0.86f, 0.82f, 1f), "HotelBodyMaterial");
+                _hotelBodyMaterial = CreateMaterial(new Color(0.97f, 0.94f, 0.88f, 1f), "HotelBodyMaterial");
             }
 
             return _hotelBodyMaterial;
@@ -109,7 +109,12 @@ namespace Ropoly.Presentation.Board
 
         private static Material CreateMaterial(Color color, string name)
         {
-            Shader shader = Shader.Find("Universal Render Pipeline/Lit");
+            Shader shader = Shader.Find("Ropoly/Soft Toon Surface");
+            if (shader == null)
+            {
+                shader = Shader.Find("Universal Render Pipeline/Lit");
+            }
+
             if (shader == null)
             {
                 shader = Shader.Find("Universal Render Pipeline/Unlit");
@@ -129,6 +134,21 @@ namespace Ropoly.Presentation.Board
             if (material.HasProperty("_BaseColor"))
             {
                 material.SetColor("_BaseColor", color);
+            }
+
+            if (material.HasProperty("_ShadeColor"))
+            {
+                material.SetColor("_ShadeColor", Color.Lerp(color, new Color(0.20f, 0.15f, 0.34f), 0.28f));
+            }
+
+            if (material.HasProperty("_RimColor"))
+            {
+                material.SetColor("_RimColor", Color.white);
+            }
+
+            if (material.HasProperty("_RimStrength"))
+            {
+                material.SetFloat("_RimStrength", 0.14f);
             }
 
             if (material.HasProperty("_Color"))
@@ -558,6 +578,7 @@ namespace Ropoly.Presentation.Board
             {
                 GameObject house = new GameObject($"House_{i + 1}");
                 house.transform.SetParent(transform, false);
+                house.transform.localScale = Vector3.one * 0.78f;
 
                 MeshFilter mf = house.AddComponent<MeshFilter>();
                 mf.sharedMesh = houseMesh;
@@ -573,6 +594,7 @@ namespace Ropoly.Presentation.Board
             _hotelObject = new GameObject("Hotel");
             _hotelObject.transform.SetParent(transform, false);
             _hotelObject.transform.localPosition = Vector3.zero;
+            _hotelObject.transform.localScale = Vector3.one * 0.70f;
 
             MeshFilter hotelMf = _hotelObject.AddComponent<MeshFilter>();
             hotelMf.sharedMesh = ProceduralStructureMeshFactory.GetHotelMesh();
@@ -708,10 +730,10 @@ namespace Ropoly.Presentation.Board
                 return _isHorizontal ? new Vector3(pos, 0, 0) : new Vector3(0, 0, pos);
             }
 
-            // 4 houses: 2x2 village block
-            float ox = (index % 2 == 0) ? -0.22f : 0.22f;
-            float oz = (index < 2) ? -0.20f : 0.20f;
-            return _isHorizontal ? new Vector3(ox, 0, oz) : new Vector3(oz, 0, ox);
+            // 4 houses: tidy row of 4 cottages along the country bar
+            float step = 0.30f;
+            float offset = (index - 1.5f) * step;
+            return _isHorizontal ? new Vector3(offset, 0, 0) : new Vector3(0, 0, offset);
         }
 
         private Vector3 GetFlagOffsetForHouses(int houseCount)

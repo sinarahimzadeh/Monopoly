@@ -30,6 +30,8 @@ namespace Ropoly.Presentation.Board
         private Material _neutralOwnerBandMaterial;
         private TMP_Text _ownerBandUpgradeText;
         private string _bandPriceText;
+        private Color _unownedBandTextColor = new Color(0.14f, 0.11f, 0.25f, 1f);
+        private Color _ownedBandTextColor = Color.white;
         private bool _isOwned;
 
         [Header("Dynamic Shake & Bounce Physics")]
@@ -202,12 +204,22 @@ namespace Ropoly.Presentation.Board
             MeshRenderer bandRenderer,
             Material neutralMaterial,
             TMP_Text upgradeText,
-            string priceText = null)
+            string priceText = null,
+            Color? unownedTextColor = null,
+            Color? ownedTextColor = null)
         {
             _ownerBandRenderer = bandRenderer;
             _neutralOwnerBandMaterial = neutralMaterial;
             _ownerBandUpgradeText = upgradeText;
             _bandPriceText = priceText;
+            if (unownedTextColor.HasValue)
+            {
+                _unownedBandTextColor = unownedTextColor.Value;
+            }
+            if (ownedTextColor.HasValue)
+            {
+                _ownedBandTextColor = ownedTextColor.Value;
+            }
             if (_ownerBandRenderer != null)
             {
                 _ownerBandRenderer.sharedMaterial = neutralMaterial;
@@ -295,6 +307,16 @@ namespace Ropoly.Presentation.Board
             {
                 return;
             }
+
+            Color ownerColor = _isOwned && _ownerBandRenderer != null && _ownerBandRenderer.sharedMaterial != null
+                ? (_ownerBandRenderer.sharedMaterial.HasProperty("_BaseColor")
+                    ? _ownerBandRenderer.sharedMaterial.GetColor("_BaseColor")
+                    : _ownerBandRenderer.sharedMaterial.color)
+                : Color.black;
+            float ownerLuminance = (0.299f * ownerColor.r) + (0.587f * ownerColor.g) + (0.114f * ownerColor.b);
+            _ownerBandUpgradeText.color = _isOwned
+                ? (ownerLuminance > 0.68f ? _unownedBandTextColor : _ownedBandTextColor)
+                : _unownedBandTextColor;
 
             if (UpgradeLevel >= 5)
             {

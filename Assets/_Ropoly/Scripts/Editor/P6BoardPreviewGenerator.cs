@@ -281,15 +281,15 @@ namespace Ropoly.Editor
             GameObject cameraObject = new GameObject("Main Camera");
             cameraObject.tag = "MainCamera";
             cameraObject.transform.SetPositionAndRotation(
-                new Vector3(0f, 24f, 0f),
-                Quaternion.Euler(90f, 0f, 0f));
+                new Vector3(2.25f, 40.58f, -16.64f),
+                Quaternion.Euler(68f, 0f, 0f));
             Camera camera = cameraObject.AddComponent<Camera>();
             camera.clearFlags = CameraClearFlags.SolidColor;
-            camera.backgroundColor = new Color(0.018f, 0.012f, 0.035f, 1f);
-            camera.orthographic = true;
-            camera.orthographicSize = 10.25f;
-            camera.nearClipPlane = 0.1f;
-            camera.farClipPlane = 100f;
+            camera.backgroundColor = new Color(0.048f, 0.033f, 0.098f, 1f);
+            camera.orthographic = false;
+            camera.fieldOfView = 27f;
+            camera.nearClipPlane = 0.5f;
+            camera.farClipPlane = 120f;
             camera.allowHDR = true;
             cameraObject.AddComponent<AudioListener>();
             return camera;

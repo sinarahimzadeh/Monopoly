@@ -29,45 +29,45 @@ namespace Ropoly.Presentation.Board
 
         [Header("Board colors")]
         [SerializeField]
-        private Color _boardColor = new Color(0.055f, 0.039f, 0.10f, 1f);
+        private Color _boardColor = new Color(0.135f, 0.095f, 0.245f, 1f);
 
         [SerializeField]
-        private Color _centerColor = new Color(0.082f, 0.059f, 0.15f, 1f);
+        private Color _centerColor = new Color(0.105f, 0.075f, 0.215f, 1f);
 
         [SerializeField]
-        private Color _tileColor = new Color(0.145f, 0.11f, 0.23f, 1f);
+        private Color _tileColor = new Color(0.961f, 0.941f, 0.898f, 1f);
 
         [SerializeField]
-        private Color _tileAlternateColor = new Color(0.12f, 0.09f, 0.20f, 1f);
+        private Color _tileAlternateColor = new Color(0.925f, 0.898f, 0.843f, 1f);
 
         [Header("Category colors")]
         [SerializeField]
-        private Color _airportColor = new Color(0.20f, 0.55f, 0.92f, 1f);
+        private Color _airportColor = new Color(0.16f, 0.45f, 0.86f, 1f);
 
         [SerializeField]
-        private Color _utilityColor = new Color(0.10f, 0.72f, 0.72f, 1f);
+        private Color _utilityColor = new Color(0.08f, 0.62f, 0.64f, 1f);
 
         [SerializeField]
-        private Color _eventColor = new Color(0.94f, 0.31f, 0.66f, 1f);
+        private Color _eventColor = new Color(0.56f, 0.30f, 0.88f, 1f);
 
         [SerializeField]
-        private Color _feeColor = new Color(0.91f, 0.31f, 0.34f, 1f);
+        private Color _feeColor = new Color(0.86f, 0.24f, 0.34f, 1f);
 
         [SerializeField]
-        private Color _cornerColor = new Color(0.48f, 0.31f, 0.91f, 1f);
+        private Color _cornerColor = new Color(0.36f, 0.24f, 0.78f, 1f);
 
         [Header("Typography")]
         [SerializeField]
         private TMP_FontAsset _font;
 
         [SerializeField]
-        private Color _primaryTextColor = new Color(0.96f, 0.95f, 1f, 1f);
+        private Color _primaryTextColor = new Color(0.118f, 0.094f, 0.212f, 1f);
 
         [SerializeField]
-        private Color _secondaryTextColor = new Color(0.60f, 0.57f, 0.72f, 1f);
+        private Color _secondaryTextColor = new Color(0.38f, 0.34f, 0.50f, 1f);
 
         [SerializeField]
-        private Color _priceTextColor = new Color(0.50f, 0.91f, 0.84f, 1f);
+        private Color _priceTextColor = new Color(0.08f, 0.44f, 0.38f, 1f);
 
         public float BoardSize => _boardSize;
         public float CornerSize => _cornerSize;
