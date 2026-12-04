@@ -61,6 +61,11 @@ namespace Ropoly.Presentation.Lobby
 
         public void Refresh(PlayerState player, CreatureDefinition creature)
         {
+            if (player == null || creature == null)
+            {
+                return;
+            }
+
             EnsureCardStyled();
             _playerAccentColor = creature.BodyColor;
 

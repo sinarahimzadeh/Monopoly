@@ -105,10 +105,17 @@ namespace Ropoly.Presentation.Board
         [SerializeField]
         private Color _statusTextColor = new Color(0.97f, 0.90f, 0.65f, 1f);
 
+        [SerializeField]
+        private Color _roundReportTextColor = new Color(0.78f, 0.84f, 0.95f, 0.97f);
+
         [Tooltip("Maximum match log entries kept (0 = unlimited match history).")]
         [SerializeField]
         [Min(0)]
         private int _maxRoundReportEntries = 0;
+
+        [SerializeField]
+        [Range(0.5f, 8f)]
+        private float _creditScrollSpeed = 2.4f;
 
         public float CityFlagOpacity => _cityFlagOpacity;
         public float CityFlagBlur => _cityFlagBlur;
@@ -132,14 +139,26 @@ namespace Ropoly.Presentation.Board
         private readonly List<Material> _customFlagMaterials = new List<Material>();
         private readonly Dictionary<int, BoardPreviewTileView> _tileViews =
             new Dictionary<int, BoardPreviewTileView>();
+        private readonly Dictionary<int, Color> _ownedTileColors = new Dictionary<int, Color>();
+        private BoardAppearanceSettings _appearance = BoardAppearanceSettings.Default;
+        private bool _appearanceLoaded;
         private RoundReportLog _roundReportLog;
         private Transform _generatedRoot;
         private TMP_FontAsset _font;
         private TMP_Text _statusText;
         private TMP_Text _statusShadowText;
+        private Canvas _reportCanvas;
+        private Image _reportBackdropImage;
+        private ScrollRect _reportScrollRect;
+        private RectTransform _reportViewportRect;
+        private RectTransform _reportContentRect;
+        private TextMeshProUGUI _roundReportText;
+        private bool _creditScrollActive;
+        private float _lastCreditScrollPos = 1f;
 
         public event System.Action<string> RoundReportUpdated;
         public string CurrentRoundReportText => _roundReportLog != null ? _roundReportLog.FormatReport() : string.Empty;
+        public BoardAppearanceSettings CurrentAppearance => EnsureAppearanceLoaded();
 
         public BoardDefinition BoardDefinition => _boardDefinition;
         public BoardPreviewTheme Theme => _theme;
@@ -166,14 +185,62 @@ namespace Ropoly.Presentation.Board
             _roundReportLog ??= new RoundReportLog(_maxRoundReportEntries);
             if (_roundReportLog.AddEntry(entry))
             {
-                RoundReportUpdated?.Invoke(_roundReportLog.FormatReport());
+                string formatted = _roundReportLog.FormatReport();
+                SetRoundReportText(formatted, scrollToLatest: true);
+                RoundReportUpdated?.Invoke(formatted);
             }
         }
 
         public void ClearRoundReport()
         {
             _roundReportLog?.Clear();
+            _creditScrollActive = false;
+            _lastCreditScrollPos = 1f;
+            SetRoundReportText(string.Empty, scrollToLatest: false);
             RoundReportUpdated?.Invoke(string.Empty);
+        }
+
+        private void SetRoundReportText(string value, bool scrollToLatest)
+        {
+            string resolved = value ?? string.Empty;
+            if (_roundReportText != null)
+            {
+                _roundReportText.text = resolved;
+            }
+
+            if (_reportBackdropImage != null)
+            {
+                _reportBackdropImage.color = Color.clear;
+            }
+
+            if (_reportContentRect != null && _reportScrollRect != null &&
+                (UnityEngine.Application.isPlaying || !string.IsNullOrEmpty(resolved)))
+            {
+                Canvas.ForceUpdateCanvases();
+                LayoutRebuilder.ForceRebuildLayoutImmediate(_reportContentRect);
+
+                bool hasOverflow = _reportViewportRect != null &&
+                                   _reportContentRect.rect.height > _reportViewportRect.rect.height + 1f;
+                if (!hasOverflow)
+                {
+                    _creditScrollActive = false;
+                    _reportScrollRect.verticalNormalizedPosition = 1f;
+                    _lastCreditScrollPos = 1f;
+                }
+                else if (scrollToLatest)
+                {
+                    if (UnityEngine.Application.isPlaying)
+                    {
+                        _creditScrollActive = true;
+                        _lastCreditScrollPos = _reportScrollRect.verticalNormalizedPosition;
+                    }
+                    else
+                    {
+                        _reportScrollRect.verticalNormalizedPosition = 0f;
+                        _lastCreditScrollPos = 0f;
+                    }
+                }
+            }
         }
 
         public bool SetTileOwnerColor(int tileIndex, Color color)
@@ -183,6 +250,7 @@ namespace Ropoly.Presentation.Board
                 return false;
             }
 
+            _ownedTileColors[tileIndex] = color;
             tile.SetOwnerMaterial(GetLitMaterial(color, 0.16f));
             SpawnFloatingFeedback(tileIndex, "BOUGHT!", color);
             return true;
@@ -195,6 +263,7 @@ namespace Ropoly.Presentation.Board
                 return false;
             }
 
+            _ownedTileColors.Remove(tileIndex);
             tile.ClearOwner();
             return true;
         }
@@ -230,7 +299,7 @@ namespace Ropoly.Presentation.Board
             }
 
             tile.Bounce(strength);
-            if (UnityEngine.Application.isPlaying && strength >= 1.15f)
+            if (UnityEngine.Application.isPlaying && strength >= 1.15f && EnsureAppearanceLoaded().EnableBoardEffects)
             {
                 GetTileLayout(tileIndex, out Vector3 center, out _, out _, out _);
                 BoardLandingRing.Spawn(new Vector3(center.x, 0.36f, center.z), new Color(0.50f, 0.91f, 0.84f, 1f));
@@ -245,6 +314,11 @@ namespace Ropoly.Presentation.Board
         public void SpawnFloatingFeedback(int tileIndex, string text, Color color)
         {
             if (!UnityEngine.Application.isPlaying || _font == null || string.IsNullOrEmpty(text))
+            {
+                return;
+            }
+
+            if (!EnsureAppearanceLoaded().EnableBoardEffects)
             {
                 return;
             }
@@ -417,10 +491,146 @@ namespace Ropoly.Presentation.Board
             return tile.ContentId;
         }
 
+        /// <summary>
+        /// Applies a new visual theme/color configuration live, preserving all owned tiles,
+        /// upgrade structures, and current center status text.
+        /// </summary>
+        public void ApplyAppearanceSettings(BoardAppearanceSettings settings, bool save = true)
+        {
+            _appearance = settings;
+            _appearanceLoaded = true;
+            if (save && UnityEngine.Application.isPlaying)
+            {
+                BoardVisualThemeCatalog.SaveToPlayerPrefs(settings);
+            }
+
+            Dictionary<int, Color> savedOwners = new Dictionary<int, Color>(_ownedTileColors);
+            Dictionary<int, int> savedUpgrades = new Dictionary<int, int>();
+            foreach (KeyValuePair<int, BoardPreviewTileView> kvp in _tileViews)
+            {
+                if (kvp.Value != null && kvp.Value.UpgradeLevel > 0)
+                {
+                    savedUpgrades[kvp.Key] = kvp.Value.UpgradeLevel;
+                }
+            }
+
+            string savedStatus = _statusText != null ? _statusText.text : string.Empty;
+
+            if (UnityEngine.Application.isPlaying)
+            {
+                ConfigureTabletopCamera();
+            }
+
+            RebuildPreview();
+
+            foreach (KeyValuePair<int, Color> owner in savedOwners)
+            {
+                if (_tileViews.TryGetValue(owner.Key, out BoardPreviewTileView tile))
+                {
+                    _ownedTileColors[owner.Key] = owner.Value;
+                    tile.SetOwnerMaterial(GetLitMaterial(owner.Value, 0.16f));
+                }
+            }
+
+            foreach (KeyValuePair<int, int> upgrade in savedUpgrades)
+            {
+                if (_tileViews.TryGetValue(upgrade.Key, out BoardPreviewTileView tile))
+                {
+                    tile.SetUpgradeLevel(upgrade.Value);
+                }
+            }
+
+            if (!string.IsNullOrEmpty(savedStatus))
+            {
+                SetStatusText(savedStatus);
+            }
+        }
+
+        private BoardAppearanceSettings EnsureAppearanceLoaded()
+        {
+            if (!_appearanceLoaded)
+            {
+                _appearance = UnityEngine.Application.isPlaying
+                    ? BoardVisualThemeCatalog.LoadFromPlayerPrefs()
+                    : BoardAppearanceSettings.Default;
+                _appearanceLoaded = true;
+            }
+
+            return _appearance;
+        }
+
+        private void ResolveEffectivePalette(
+            out Color tableBg,
+            out Color boardRim,
+            out Color innerTrim,
+            out Color centerFelt,
+            out Color diceTrayRim,
+            out Color diceTrayFelt,
+            out Color logoColor,
+            out Color accentRuleColor,
+            out Color tileColor,
+            out Color tileAltColor,
+            out Color neutralBandColor,
+            out Color primaryInk,
+            out Color neutralBandInk,
+            out bool isDarkCards)
+        {
+            BoardAppearanceSettings appearance = EnsureAppearanceLoaded();
+            BoardVisualPreset preset = BoardVisualThemeCatalog.GetPreset(appearance.PresetId);
+
+            tableBg = preset.TableBackground;
+            boardRim = preset.BoardRimColor;
+            innerTrim = preset.InnerTrimColor;
+            centerFelt = appearance.CustomFeltIndex >= 0 && appearance.CustomFeltIndex < BoardVisualThemeCatalog.FeltSwatches.Length
+                ? BoardVisualThemeCatalog.FeltSwatches[appearance.CustomFeltIndex].Color
+                : preset.CenterFeltColor;
+            diceTrayRim = preset.DiceTrayRimColor;
+            diceTrayFelt = preset.DiceTrayFeltColor;
+            logoColor = preset.LogoColor;
+            accentRuleColor = preset.AccentRuleColor;
+
+            switch (appearance.CardTone)
+            {
+                case BoardCardTone.WarmIvory:
+                    tileColor = new Color(0.961f, 0.941f, 0.898f, 1f);
+                    tileAltColor = new Color(0.925f, 0.898f, 0.843f, 1f);
+                    neutralBandColor = new Color(0.89f, 0.86f, 0.80f, 1f);
+                    primaryInk = new Color(0.118f, 0.094f, 0.212f, 1f);
+                    neutralBandInk = new Color(0.14f, 0.11f, 0.25f, 1f);
+                    isDarkCards = false;
+                    break;
+                case BoardCardTone.CoolSnow:
+                    tileColor = new Color(0.955f, 0.972f, 0.992f, 1f);
+                    tileAltColor = new Color(0.905f, 0.935f, 0.972f, 1f);
+                    neutralBandColor = new Color(0.82f, 0.87f, 0.94f, 1f);
+                    primaryInk = new Color(0.09f, 0.14f, 0.24f, 1f);
+                    neutralBandInk = new Color(0.10f, 0.16f, 0.28f, 1f);
+                    isDarkCards = false;
+                    break;
+                case BoardCardTone.MidnightDark:
+                    tileColor = new Color(0.155f, 0.125f, 0.265f, 1f);
+                    tileAltColor = new Color(0.130f, 0.105f, 0.228f, 1f);
+                    neutralBandColor = new Color(0.215f, 0.180f, 0.360f, 1f);
+                    primaryInk = new Color(0.96f, 0.95f, 1f, 1f);
+                    neutralBandInk = new Color(0.88f, 0.88f, 0.98f, 1f);
+                    isDarkCards = true;
+                    break;
+                default:
+                    tileColor = preset.TileColor;
+                    tileAltColor = preset.TileAlternateColor;
+                    neutralBandColor = preset.NeutralBandColor;
+                    primaryInk = preset.PrimaryTextColor;
+                    neutralBandInk = preset.NeutralBandTextColor;
+                    isDarkCards = preset.IsDarkCards;
+                    break;
+            }
+        }
+
         private void Awake()
         {
             if (UnityEngine.Application.isPlaying)
             {
+                EnsureAppearanceLoaded();
                 ConfigureTabletopCamera();
             }
 
@@ -431,13 +641,17 @@ namespace Ropoly.Presentation.Board
             }
         }
 
-        private static void ConfigureTabletopCamera()
+        private void ConfigureTabletopCamera()
         {
             Camera cam = Camera.main;
             if (cam == null)
             {
                 return;
             }
+
+            ResolveEffectivePalette(
+                out Color tableBg,
+                out _, out _, out _, out _, out _, out _, out _, out _, out _, out _, out _, out _, out _);
 
             cam.transform.SetPositionAndRotation(
                 new Vector3(2.25f, 40.58f, -16.64f),
@@ -446,7 +660,7 @@ namespace Ropoly.Presentation.Board
             cam.fieldOfView = 27f;
             cam.nearClipPlane = 0.5f;
             cam.farClipPlane = 120f;
-            cam.backgroundColor = new Color(0.048f, 0.033f, 0.098f, 1f);
+            cam.backgroundColor = tableBg;
         }
 
         private void OnEnable()
@@ -458,11 +672,12 @@ namespace Ropoly.Presentation.Board
 #if UNITY_EDITOR
         private void OnValidate()
         {
-            if (!UnityEditor.EditorApplication.isPlayingOrWillChangePlaymode)
+            if (!UnityEditor.EditorUtility.IsPersistent(this) &&
+                !UnityEditor.EditorApplication.isPlayingOrWillChangePlaymode)
             {
                 UnityEditor.EditorApplication.delayCall += () =>
                 {
-                    if (this != null)
+                    if (this != null && !UnityEditor.EditorUtility.IsPersistent(this))
                     {
                         RebuildPreview();
                     }
@@ -473,7 +688,39 @@ namespace Ropoly.Presentation.Board
 
         private void Update()
         {
-            // Center round report moved cleanly to the HUD drawer; nothing per-frame needed here.
+            if (!UnityEngine.Application.isPlaying || _reportScrollRect == null)
+            {
+                return;
+            }
+
+            if (_reportCanvas != null && _reportCanvas.worldCamera == null)
+            {
+                _reportCanvas.worldCamera = Camera.main;
+            }
+
+            if (!_creditScrollActive)
+            {
+                return;
+            }
+
+            // Pause auto-scroll if the user dragged or wheeled upward to read earlier entries.
+            float currentPos = _reportScrollRect.verticalNormalizedPosition;
+            if (currentPos > _lastCreditScrollPos + 0.004f)
+            {
+                _creditScrollActive = false;
+                return;
+            }
+
+            float nextPos = Mathf.MoveTowards(currentPos, 0f, Time.deltaTime * _creditScrollSpeed);
+            _reportScrollRect.verticalNormalizedPosition = nextPos;
+            _lastCreditScrollPos = nextPos;
+
+            if (nextPos <= 0.001f)
+            {
+                _reportScrollRect.verticalNormalizedPosition = 0f;
+                _lastCreditScrollPos = 0f;
+                _creditScrollActive = false;
+            }
         }
 
         private void OnDestroy()
@@ -512,6 +759,8 @@ namespace Ropoly.Presentation.Board
                 {
                     if (UnityEngine.Application.isPlaying)
                     {
+                        child.gameObject.SetActive(false);
+                        child.SetParent(null, false);
                         Destroy(child.gameObject);
                     }
                     else
@@ -605,13 +854,21 @@ namespace Ropoly.Presentation.Board
         private void CreateBoardSurface()
         {
             float boardSize = _theme.BoardSize;
+            ResolveEffectivePalette(
+                out Color tableBg,
+                out Color boardRim,
+                out Color innerTrim,
+                out Color centerFelt,
+                out _,
+                out _,
+                out _, out _, out _, out _, out _, out _, out _, out _);
 
             // Tabletop surface under the entire board so the board never floats in a raw void
             CreateCube(
                 "Tabletop Surface",
                 new Vector3(0f, -0.26f, 0f),
                 new Vector3(54f, 0.08f, 54f),
-                new Color(0.050f, 0.036f, 0.105f, 1f),
+                tableBg,
                 includeCollider: false,
                 _generatedRoot,
                 lit: true,
@@ -636,13 +893,13 @@ namespace Ropoly.Presentation.Board
                 boardSize + 0.76f,
                 0.56f,
                 0.055f,
-                _theme.BoardColor,
+                boardRim,
                 includeCollider: false,
                 _generatedRoot,
                 lit: true,
                 smoothness: 0.22f);
 
-            // Subtle warm champagne-violet inner trim framing the 40 perimeter tiles
+            // Subtle inner trim framing the 40 perimeter tiles
             CreateRoundedCube(
                 "Board Inner Trim",
                 new Vector3(0f, 0.142f, 0f),
@@ -651,7 +908,7 @@ namespace Ropoly.Presentation.Board
                 boardSize + 0.14f,
                 0.42f,
                 0.015f,
-                new Color(0.42f, 0.34f, 0.64f, 1f),
+                innerTrim,
                 includeCollider: false,
                 _generatedRoot,
                 lit: true,
@@ -666,141 +923,24 @@ namespace Ropoly.Presentation.Board
                 centerSize,
                 0.32f,
                 0.02f,
-                _theme.CenterColor,
+                centerFelt,
                 includeCollider: false,
                 _generatedRoot,
                 lit: true,
                 smoothness: 0.08f);
 
-            // Printed world map + flight paths watermark on the center felt
-            CreateTransparentTexturedQuad(
-                "World Map Watermark",
-                new Vector3(0f, 0.208f, 0f),
-                new Vector2(centerSize - 0.5f, centerSize - 0.5f),
-                Quaternion.Euler(90f, 0f, 0f),
-                ProceduralBoardVisuals.WorldMapTexture,
-                Color.white,
-                _generatedRoot);
-
-            // Center sunken felt Dice Rolling Tray aligned with DicePresentationSettings.BoardCenter (0, 0.84, 0.45)
-            CreateRoundedCube(
-                "Dice Tray Rim",
-                new Vector3(0f, 0.195f, 0.45f),
-                4.24f,
-                0.07f,
-                2.62f,
-                0.38f,
-                0.025f,
-                new Color(0.58f, 0.46f, 0.24f, 1f),
-                includeCollider: false,
-                _generatedRoot,
-                lit: true,
-                smoothness: 0.34f);
-
-            CreateRoundedCube(
-                "Dice Tray Felt",
-                new Vector3(0f, 0.182f, 0.45f),
-                3.88f,
-                0.04f,
-                2.26f,
-                0.30f,
-                0.01f,
-                new Color(0.068f, 0.048f, 0.145f, 1f),
-                includeCollider: false,
-                _generatedRoot,
-                lit: true,
-                smoothness: 0.04f);
-
-            // Angled Chance / Opportunity card decks in diagonal corners of the center felt
-            CreateCenterCardDeck(
-                "Local Opportunity Deck",
-                new Vector3(-3.55f, 0.22f, 3.05f),
-                14f,
-                ProceduralBoardVisuals.OpportunityDeckTexture,
-                new Color(0.95f, 0.78f, 0.32f, 1f),
-                "OPPORTUNITY");
-
-            CreateCenterCardDeck(
-                "World Event Deck",
-                new Vector3(3.55f, 0.22f, -2.75f),
-                -14f,
-                ProceduralBoardVisuals.WorldEventDeckTexture,
-                new Color(0.76f, 0.62f, 1f, 1f),
-                "WORLD EVENT");
-        }
-
-        private void CreateCenterCardDeck(
-            string name,
-            Vector3 basePos,
-            float yawDegrees,
-            Texture2D topTexture,
-            Color accentColor,
-            string deckLabel)
-        {
-            GameObject deckRoot = new GameObject(name);
-            deckRoot.transform.SetParent(_generatedRoot, false);
-            deckRoot.transform.SetPositionAndRotation(basePos, Quaternion.Euler(0f, yawDegrees, 0f));
-
-            // Printed deck mat outline under cards
-            GameObject deckSlot = CreateRoundedCube(
-                "Deck Slot",
-                Vector3.zero,
-                2.04f,
-                0.02f,
-                2.72f,
-                0.18f,
-                0.008f,
-                new Color(0.16f, 0.12f, 0.31f, 1f),
-                includeCollider: false,
-                deckRoot.transform,
-                lit: true,
-                smoothness: 0.08f);
-            deckSlot.transform.localPosition = new Vector3(0f, -0.006f, 0f);
-            deckSlot.transform.localRotation = Quaternion.identity;
-
-            // Stacked card edges (warm cream paper layers)
-            GameObject cardStack = CreateRoundedCube(
-                "Card Stack",
-                Vector3.zero,
-                1.76f,
-                0.15f,
-                2.44f,
-                0.14f,
-                0.015f,
-                new Color(0.92f, 0.89f, 0.83f, 1f),
-                includeCollider: false,
-                deckRoot.transform,
-                lit: true,
-                smoothness: 0.14f);
-            cardStack.transform.localPosition = new Vector3(0f, 0.075f, 0f);
-            cardStack.transform.localRotation = Quaternion.identity;
-
-            // Stylized card back graphic on top of the stack
-            CreateTransparentTexturedQuad(
-                "Top Card Art",
-                new Vector3(0f, 0.153f, 0f),
-                new Vector2(1.72f, 2.40f),
-                Quaternion.Euler(90f, 0f, 0f),
-                topTexture,
-                Color.white,
-                deckRoot.transform,
-                worldSpaceRotation: false);
-
-            TextMeshPro deckTitle = CreateWorldText(
-                "Deck Title",
-                deckLabel,
-                Vector3.zero,
-                Quaternion.Euler(90f, 0f, 0f),
-                0.26f,
-                FontStyles.Bold,
-                accentColor,
-                new Vector2(1.56f, 0.42f),
-                deckRoot.transform);
-            deckTitle.rectTransform.localPosition = new Vector3(0f, 0.158f, 0f);
-            deckTitle.rectTransform.localRotation = Quaternion.Euler(90f, 0f, 0f);
-            deckTitle.enableAutoSizing = true;
-            deckTitle.fontSizeMin = 0.16f;
-            deckTitle.fontSizeMax = 0.26f;
+            if (EnsureAppearanceLoaded().ShowWorldMap)
+            {
+                // Printed world map + flight paths watermark on the center felt
+                CreateTransparentTexturedQuad(
+                    "World Map Watermark",
+                    new Vector3(0f, 0.208f, 0f),
+                    new Vector2(centerSize - 0.5f, centerSize - 0.5f),
+                    Quaternion.Euler(90f, 0f, 0f),
+                    ProceduralBoardVisuals.WorldMapTexture,
+                    Color.white,
+                    _generatedRoot);
+            }
         }
 
         private void CreateTiles(BoardSnapshot board)
@@ -901,9 +1041,44 @@ namespace Ropoly.Presentation.Board
 
         private Color ResolveTileCardSurfaceColor(int tileIndex, BoardTileKind kind, string contentId)
         {
+            ResolveEffectivePalette(
+                out _, out _, out _, out _, out _, out _, out _, out _,
+                out Color tileCol, out Color tileAltCol, out _, out _, out _, out bool isDark);
+
+            if (isDark)
+            {
+                if (kind == BoardTileKind.City)
+                {
+                    return tileIndex % 2 == 0 ? tileCol : tileAltCol;
+                }
+
+                if (kind == BoardTileKind.Airport)
+                {
+                    return new Color(0.13f, 0.18f, 0.34f, 1f);
+                }
+
+                if (kind == BoardTileKind.Utility)
+                {
+                    return contentId.Contains("water")
+                        ? new Color(0.10f, 0.22f, 0.28f, 1f)
+                        : new Color(0.24f, 0.20f, 0.14f, 1f);
+                }
+
+                return contentId switch
+                {
+                    "space-start" => new Color(0.10f, 0.24f, 0.20f, 1f),
+                    "space-vacation" => new Color(0.12f, 0.20f, 0.34f, 1f),
+                    "space-detention" => new Color(0.15f, 0.14f, 0.25f, 1f),
+                    "space-go-to-detention" => new Color(0.28f, 0.11f, 0.18f, 1f),
+                    "space-world-event" => new Color(0.18f, 0.12f, 0.32f, 1f),
+                    _ when contentId.Contains("opportunity") => new Color(0.26f, 0.20f, 0.13f, 1f),
+                    _ => new Color(0.27f, 0.12f, 0.18f, 1f),
+                };
+            }
+
             if (kind == BoardTileKind.City)
             {
-                return tileIndex % 2 == 0 ? _theme.TileColor : _theme.TileAlternateColor;
+                return tileIndex % 2 == 0 ? tileCol : tileAltCol;
             }
 
             if (kind == BoardTileKind.Airport)
@@ -995,8 +1170,11 @@ namespace Ropoly.Presentation.Board
                 faceCenter.y = 0.345f;
             }
 
-            // Ownership / Price rounded collar stripe (starts neutral cream; turns owner color only when purchased)
-            Color neutralBandColor = _cityBandNeutralColor;
+            // Ownership / Price rounded collar stripe (starts neutral; turns owner color only when purchased)
+            ResolveEffectivePalette(
+                out _, out _, out _, out _, out _, out _, out _, out _,
+                out _, out _, out Color neutralBandColor, out Color primaryInk, out Color neutralBandInk, out bool isDarkCards);
+
             Material neutralBandMaterial = GetLitMaterial(neutralBandColor, 0.18f);
 
             float bandW = isHorizontalAxis ? faceWidth : bandDepth;
@@ -1076,7 +1254,7 @@ namespace Ropoly.Presentation.Board
                     rotation,
                     nameFontSize,
                     FontStyles.Bold,
-                    _theme.PrimaryTextColor,
+                    primaryInk,
                     nameBounds,
                     parent);
                 nameText.lineSpacing = -8f;
@@ -1096,7 +1274,7 @@ namespace Ropoly.Presentation.Board
                     rotation,
                     1.15f,
                     FontStyles.Bold,
-                    _theme.EventColor,
+                    isDarkCards ? new Color(0.76f, 0.58f, 1f, 1f) : _theme.EventColor,
                     new Vector2(faceWidth - 0.08f, faceLength - 0.08f),
                     parent);
                 markText.alignment = TextAlignmentOptions.Center;
@@ -1112,7 +1290,7 @@ namespace Ropoly.Presentation.Board
                     rotation,
                     titleFontSize,
                     FontStyles.Bold,
-                    _theme.PrimaryTextColor,
+                    primaryInk,
                     new Vector2(faceWidth - 0.06f, 0.56f),
                     parent);
                 titleText.textWrappingMode = TextWrappingModes.NoWrap;
@@ -1123,7 +1301,7 @@ namespace Ropoly.Presentation.Board
                 Texture iconTexture = ResolvePropertyIconTexture(kind, contentId);
                 if (iconTexture != null)
                 {
-                    Color iconTint = ResolveIconTintColor(kind, contentId);
+                    Color iconTint = ResolveIconTintColor(kind, contentId, isDarkCards);
                     CreateTransparentTexturedQuad(
                         $"{label} Icon",
                         faceCenter + new Vector3(0f, 0.010f, -0.10f),
@@ -1143,7 +1321,7 @@ namespace Ropoly.Presentation.Board
                 Texture iconTexture = ResolvePropertyIconTexture(kind, contentId);
                 if (iconTexture != null)
                 {
-                    Color iconTint = ResolveIconTintColor(kind, contentId);
+                    Color iconTint = ResolveIconTintColor(kind, contentId, isDarkCards);
                     CreateTransparentTexturedQuad(
                         $"{label} Icon",
                         faceCenter + (iconDir * (faceLength * 0.22f)) + new Vector3(0f, 0.010f, 0f),
@@ -1163,7 +1341,7 @@ namespace Ropoly.Presentation.Board
                     rotation,
                     0.35f,
                     FontStyles.Bold,
-                    _theme.PrimaryTextColor,
+                    primaryInk,
                     new Vector2(faceWidth - 0.02f, 0.68f),
                     parent);
                 propNameText.lineSpacing = -8f;
@@ -1174,7 +1352,7 @@ namespace Ropoly.Presentation.Board
                 propNameText.fontSizeMax = 0.35f;
             }
 
-            // Price / Action lettering on the outer rounded band (crisp dark ink until owned)
+            // Price / Action lettering on the outer rounded band (crisp dark/light ink until owned)
             string bandDisplayText = !isCity ? priceText : (_cityShowPriceInBand ? priceText : string.Empty);
             Vector2 bandTextBounds = new Vector2(faceWidth - 0.04f, bandDepth - 0.04f);
             float bandFontSize = isCorner ? 0.29f : 0.27f;
@@ -1189,7 +1367,7 @@ namespace Ropoly.Presentation.Board
                 bandRotation,
                 bandFontSize,
                 FontStyles.Bold,
-                _cityBandTextColor,
+                neutralBandInk,
                 bandTextBounds,
                 parent);
             bandLabel.textWrappingMode = TextWrappingModes.NoWrap;
@@ -1202,12 +1380,37 @@ namespace Ropoly.Presentation.Board
                 neutralBandMaterial,
                 bandLabel,
                 isCorner ? priceText : (_cityShowPriceInBand ? priceText : null),
-                unownedTextColor: _cityBandTextColor,
+                unownedTextColor: neutralBandInk,
                 ownedTextColor: Color.white);
         }
 
-        private static Color ResolveIconTintColor(BoardTileKind kind, string contentId)
+        private static Color ResolveIconTintColor(BoardTileKind kind, string contentId, bool isDarkCards)
         {
+            if (isDarkCards)
+            {
+                if (kind == BoardTileKind.Airport)
+                {
+                    return new Color(0.45f, 0.72f, 1f, 1f);
+                }
+
+                if (kind == BoardTileKind.Utility)
+                {
+                    return contentId.Contains("water")
+                        ? new Color(0.32f, 0.90f, 0.88f, 1f)
+                        : new Color(0.98f, 0.78f, 0.32f, 1f);
+                }
+
+                return contentId switch
+                {
+                    "space-start" => new Color(0.34f, 0.92f, 0.64f, 1f),
+                    "space-vacation" => new Color(0.42f, 0.78f, 1f, 1f),
+                    "space-detention" => new Color(0.76f, 0.78f, 0.92f, 1f),
+                    "space-go-to-detention" => new Color(0.98f, 0.42f, 0.52f, 1f),
+                    _ when contentId.Contains("opportunity") => new Color(0.98f, 0.78f, 0.30f, 1f),
+                    _ => new Color(0.98f, 0.42f, 0.52f, 1f),
+                };
+            }
+
             if (kind == BoardTileKind.Airport)
             {
                 return new Color(0.14f, 0.34f, 0.72f, 1f);
@@ -1541,6 +1744,11 @@ namespace Ropoly.Presentation.Board
 
         private void CreateCenterBranding()
         {
+            ResolveEffectivePalette(
+                out _, out _, out _, out _, out _, out _,
+                out Color logoColor, out Color accentRuleColor,
+                out _, out _, out _, out _, out _, out _);
+
             Quaternion rotation = Quaternion.LookRotation(Vector3.down, Vector3.forward);
             CreateWorldText(
                 "Ropoly Logo",
@@ -1549,11 +1757,11 @@ namespace Ropoly.Presentation.Board
                 rotation,
                 2.0f,
                 FontStyles.Bold,
-                new Color(0.97f, 0.94f, 1f, 1f),
+                logoColor,
                 new Vector2(8f, 2.0f),
                 _generatedRoot);
 
-            // Warm champagne-gold accent bar beneath the centerpiece logo
+            // Accent bar beneath the centerpiece logo
             CreateRoundedCube(
                 "Logo Accent Rule",
                 new Vector3(0f, 0.215f, 2.38f),
@@ -1562,7 +1770,7 @@ namespace Ropoly.Presentation.Board
                 0.06f,
                 0.025f,
                 0.005f,
-                new Color(0.92f, 0.72f, 0.30f, 1f),
+                accentRuleColor,
                 includeCollider: false,
                 _generatedRoot,
                 lit: true,
@@ -1571,16 +1779,6 @@ namespace Ropoly.Presentation.Board
             string initialStatus = GameDialogCatalog.Get(GameDialogKeys.LobbyChooseCreature);
             Vector3 statusPos = new Vector3(0f, 0.235f, -2.15f);
             Vector2 statusBounds = new Vector2(10.6f, 0.72f);
-
-            CreateTransparentTexturedQuad(
-                "Preview Status Pill",
-                new Vector3(0f, 0.220f, -2.15f),
-                new Vector2(9.2f, 0.92f),
-                rotation,
-                ProceduralBoardVisuals.PillBackdropTexture,
-                new Color(0.06f, 0.04f, 0.14f, 0.88f),
-                _generatedRoot,
-                worldSpaceRotation: true);
 
             TextMeshPro statusText = CreateWorldText(
                 "Preview Status",
@@ -1594,6 +1792,155 @@ namespace Ropoly.Presentation.Board
                 _generatedRoot);
             ConfigureCenterStatusText(statusText);
             _statusText = statusText;
+
+            _roundReportLog ??= new RoundReportLog(_maxRoundReportEntries);
+            CreateRoundReportScrollPanel(rotation, _roundReportLog.FormatReport());
+        }
+
+        private void CreateRoundReportScrollPanel(Quaternion rotation, string initialContent)
+        {
+            const float PanelWidthPx = 1100f;
+            const float PanelHeightPx = 335f;
+            const float WorldScale = 0.01f;
+
+            GameObject canvasObject = new GameObject(
+                "Round Report Canvas",
+                typeof(RectTransform),
+                typeof(Canvas),
+                typeof(CanvasScaler),
+                typeof(GraphicRaycaster));
+            canvasObject.transform.SetParent(_generatedRoot, false);
+            canvasObject.transform.SetPositionAndRotation(new Vector3(0f, 0.24f, -4.38f), rotation);
+            canvasObject.transform.localScale = Vector3.one * WorldScale;
+
+            Canvas canvas = canvasObject.GetComponent<Canvas>();
+            canvas.renderMode = RenderMode.WorldSpace;
+            canvas.pixelPerfect = true;
+            canvas.sortingOrder = 5;
+            if (UnityEngine.Application.isPlaying)
+            {
+                canvas.worldCamera = Camera.main;
+            }
+            _reportCanvas = canvas;
+
+            RectTransform canvasRect = canvasObject.GetComponent<RectTransform>();
+            canvasRect.sizeDelta = new Vector2(PanelWidthPx, PanelHeightPx);
+
+            GraphicRaycaster raycaster = canvasObject.GetComponent<GraphicRaycaster>();
+            raycaster.blockingObjects = GraphicRaycaster.BlockingObjects.None;
+
+            Image backdrop = canvasObject.AddComponent<Image>();
+            backdrop.color = Color.clear;
+            backdrop.raycastTarget = true;
+            _reportBackdropImage = backdrop;
+
+            ScrollRect scrollRect = canvasObject.AddComponent<ScrollRect>();
+            scrollRect.horizontal = false;
+            scrollRect.vertical = true;
+            scrollRect.movementType = ScrollRect.MovementType.Clamped;
+            scrollRect.scrollSensitivity = 36f;
+            scrollRect.inertia = true;
+            scrollRect.decelerationRate = 0.135f;
+            _reportScrollRect = scrollRect;
+
+            // Viewport with RectMask2D so overflow scrolls cleanly like movie credits
+            GameObject viewportObject = new GameObject("Viewport", typeof(RectTransform), typeof(Image), typeof(RectMask2D));
+            viewportObject.transform.SetParent(canvasObject.transform, false);
+            RectTransform viewportRect = viewportObject.GetComponent<RectTransform>();
+            viewportRect.anchorMin = Vector2.zero;
+            viewportRect.anchorMax = Vector2.one;
+            viewportRect.offsetMin = new Vector2(4f, 6f);
+            viewportRect.offsetMax = new Vector2(-24f, -6f);
+            Image viewportImage = viewportObject.GetComponent<Image>();
+            viewportImage.color = new Color(0f, 0f, 0f, 0.004f);
+            viewportImage.raycastTarget = true;
+            _reportViewportRect = viewportRect;
+            scrollRect.viewport = viewportRect;
+
+            // Content container auto-sizing vertically with new entries
+            GameObject contentObject = new GameObject(
+                "Content",
+                typeof(RectTransform),
+                typeof(VerticalLayoutGroup),
+                typeof(ContentSizeFitter));
+            contentObject.transform.SetParent(viewportObject.transform, false);
+            RectTransform contentRect = contentObject.GetComponent<RectTransform>();
+            contentRect.anchorMin = new Vector2(0f, 1f);
+            contentRect.anchorMax = new Vector2(1f, 1f);
+            contentRect.pivot = new Vector2(0.5f, 1f);
+            contentRect.anchoredPosition = Vector2.zero;
+            contentRect.sizeDelta = Vector2.zero;
+
+            VerticalLayoutGroup layoutGroup = contentObject.GetComponent<VerticalLayoutGroup>();
+            layoutGroup.padding = new RectOffset(14, 14, 10, 10);
+            layoutGroup.childControlWidth = true;
+            layoutGroup.childControlHeight = true;
+            layoutGroup.childForceExpandWidth = true;
+            layoutGroup.childForceExpandHeight = false;
+
+            ContentSizeFitter sizeFitter = contentObject.GetComponent<ContentSizeFitter>();
+            sizeFitter.horizontalFit = ContentSizeFitter.FitMode.Unconstrained;
+            sizeFitter.verticalFit = ContentSizeFitter.FitMode.PreferredSize;
+
+            _reportContentRect = contentRect;
+            scrollRect.content = contentRect;
+
+            // Log TextMeshProUGUI using Ropoly UI SDF
+            GameObject textObject = new GameObject("Round Report Text", typeof(RectTransform), typeof(TextMeshProUGUI));
+            textObject.transform.SetParent(contentObject.transform, false);
+            TextMeshProUGUI reportText = textObject.GetComponent<TextMeshProUGUI>();
+            reportText.font = _font;
+            reportText.fontSize = 30f;
+            reportText.fontStyle = FontStyles.Normal;
+            reportText.color = _roundReportTextColor;
+            reportText.alignment = TextAlignmentOptions.Top;
+            reportText.textWrappingMode = TextWrappingModes.Normal;
+            reportText.overflowMode = TextOverflowModes.Overflow;
+            reportText.characterSpacing = 2.0f;
+            reportText.lineSpacing = 10f;
+            reportText.richText = false;
+            reportText.raycastTarget = false;
+            reportText.text = initialContent ?? string.Empty;
+            _roundReportText = reportText;
+
+            // Vertical Scrollbar on the right edge (auto-shows once entries overflow)
+            GameObject scrollbarObject = new GameObject("Scrollbar Vertical", typeof(RectTransform), typeof(Image), typeof(Scrollbar));
+            scrollbarObject.transform.SetParent(canvasObject.transform, false);
+            RectTransform scrollbarRect = scrollbarObject.GetComponent<RectTransform>();
+            scrollbarRect.anchorMin = new Vector2(1f, 0f);
+            scrollbarRect.anchorMax = new Vector2(1f, 1f);
+            scrollbarRect.pivot = new Vector2(1f, 0.5f);
+            scrollbarRect.anchoredPosition = new Vector2(-4f, 0f);
+            scrollbarRect.sizeDelta = new Vector2(14f, -12f);
+            Image trackImage = scrollbarObject.GetComponent<Image>();
+            trackImage.color = new Color(0.18f, 0.15f, 0.30f, 0.65f);
+
+            GameObject slidingArea = new GameObject("Sliding Area", typeof(RectTransform));
+            slidingArea.transform.SetParent(scrollbarObject.transform, false);
+            RectTransform slidingRect = slidingArea.GetComponent<RectTransform>();
+            slidingRect.anchorMin = Vector2.zero;
+            slidingRect.anchorMax = Vector2.one;
+            slidingRect.offsetMin = new Vector2(2f, 2f);
+            slidingRect.offsetMax = new Vector2(-2f, -2f);
+
+            GameObject handleObject = new GameObject("Handle", typeof(RectTransform), typeof(Image));
+            handleObject.transform.SetParent(slidingArea.transform, false);
+            RectTransform handleRect = handleObject.GetComponent<RectTransform>();
+            handleRect.anchorMin = Vector2.zero;
+            handleRect.anchorMax = Vector2.one;
+            handleRect.offsetMin = Vector2.zero;
+            handleRect.offsetMax = Vector2.zero;
+            Image handleImage = handleObject.GetComponent<Image>();
+            handleImage.color = new Color(0.78f, 0.82f, 0.94f, 0.80f);
+
+            Scrollbar scrollbar = scrollbarObject.GetComponent<Scrollbar>();
+            scrollbar.direction = Scrollbar.Direction.BottomToTop;
+            scrollbar.handleRect = handleRect;
+            scrollbar.targetGraphic = handleImage;
+
+            scrollRect.verticalScrollbar = scrollbar;
+            scrollRect.verticalScrollbarVisibility = ScrollRect.ScrollbarVisibility.AutoHide;
+            SetRoundReportText(initialContent, scrollToLatest: !string.IsNullOrEmpty(initialContent));
         }
 
         private static void ConfigureCenterStatusText(TextMeshPro text)
@@ -2749,6 +3096,8 @@ namespace Ropoly.Presentation.Board
                 {
                     if (UnityEngine.Application.isPlaying)
                     {
+                        go.SetActive(false);
+                        go.transform.SetParent(null, false);
                         Destroy(go);
                     }
                     else
@@ -2765,6 +3114,14 @@ namespace Ropoly.Presentation.Board
             _generatedRoot = null;
             _statusText = null;
             _statusShadowText = null;
+            _reportCanvas = null;
+            _reportBackdropImage = null;
+            _reportScrollRect = null;
+            _reportViewportRect = null;
+            _reportContentRect = null;
+            _roundReportText = null;
+            _creditScrollActive = false;
+            _lastCreditScrollPos = 1f;
 
             _tileViews.Clear();
 

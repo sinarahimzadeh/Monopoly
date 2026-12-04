@@ -72,6 +72,8 @@ namespace Ropoly.Presentation.Lobby
         private GameRulesetSnapshot _activeRules;
         private Button _rulesButton;
         private GameSettingsDialogView _settingsDialog;
+        private Button _boardThemeButton;
+        private BoardThemeDialogView _boardThemeDialog;
 
         private Button _playersTabButton;
         private Button _logTabButton;
@@ -361,6 +363,8 @@ namespace Ropoly.Presentation.Lobby
                         {
                             backLabel.fontSize = 13f;
                         }
+
+                        EnsureBoardThemeButton(header, backButtonTransform.gameObject, backRect);
                     }
                 }
             }
@@ -625,7 +629,7 @@ namespace Ropoly.Presentation.Lobby
                 showLog ? RopolyUiTheme.PrimaryActionColor : RopolyUiTheme.SecondaryActionColor,
                 usePill: true);
 
-            if (_session != null)
+            if (_session != null && _session.State.Phase != MatchPhase.Lobby)
             {
                 RefreshMatchHud();
             }
@@ -691,6 +695,90 @@ namespace Ropoly.Presentation.Lobby
                 ActiveRules = updatedRules;
                 RebuildLobbySession(updatedRules);
             });
+        }
+
+        public void OpenBoardThemeDialog()
+        {
+            if (_boardPreview == null)
+            {
+                _boardPreview = UnityEngine.Object.FindFirstObjectByType<BoardPreviewController>();
+            }
+
+            if (_boardThemeDialog == null)
+            {
+                Transform canvasTransform = _matchHudPanel != null
+                    ? _matchHudPanel.transform.parent
+                    : (_lobbyOverlay != null ? _lobbyOverlay.transform.parent : null);
+                TMP_FontAsset font = _selectionPrompt != null
+                    ? _selectionPrompt.font
+                    : (_hudStatusText != null ? _hudStatusText.font : null);
+                _boardThemeDialog = BoardThemeDialogView.Install(canvasTransform, _boardPreview, font);
+            }
+            else
+            {
+                _boardThemeDialog.SetBoardPreview(_boardPreview);
+            }
+
+            _boardThemeDialog?.Open();
+        }
+
+        private void EnsureBoardThemeButton(Transform header, GameObject templateButton, RectTransform backRect)
+        {
+            if (_boardThemeButton != null || header == null || backRect == null)
+            {
+                return;
+            }
+
+            // Build from scratch instead of cloning BackToMenuButton, which carries
+            // SceneNavigationButton and a serialized persistent MainMenu click listener.
+            GameObject themeObj = new GameObject(
+                "BoardThemeButton",
+                typeof(RectTransform),
+                typeof(CanvasRenderer),
+                typeof(Image),
+                typeof(Button));
+            themeObj.transform.SetParent(header, false);
+
+            const float buttonWidth = 156f;
+            const float gap = 12f;
+            RectTransform themeRect = themeObj.GetComponent<RectTransform>();
+            themeRect.anchorMin = backRect.anchorMin;
+            themeRect.anchorMax = backRect.anchorMax;
+            themeRect.pivot = backRect.pivot;
+            themeRect.sizeDelta = new Vector2(buttonWidth, backRect.sizeDelta.y);
+            float leftEdgeOfBack = backRect.anchoredPosition.x - (backRect.pivot.x * backRect.sizeDelta.x);
+            float themeX = leftEdgeOfBack - gap - ((1f - themeRect.pivot.x) * buttonWidth);
+            themeRect.anchoredPosition = new Vector2(themeX, backRect.anchoredPosition.y);
+
+            _boardThemeButton = themeObj.GetComponent<Button>();
+            _boardThemeButton.onClick.AddListener(OpenBoardThemeDialog);
+            RopolyUiTheme.ApplyButton(_boardThemeButton, RopolyUiTheme.SecondaryActionColor, usePill: true);
+
+            GameObject labelObj = new GameObject("Label", typeof(RectTransform), typeof(TextMeshProUGUI));
+            labelObj.transform.SetParent(themeObj.transform, false);
+            RectTransform labelRect = labelObj.GetComponent<RectTransform>();
+            labelRect.anchorMin = Vector2.zero;
+            labelRect.anchorMax = Vector2.one;
+            labelRect.offsetMin = Vector2.zero;
+            labelRect.offsetMax = Vector2.zero;
+
+            TMP_Text templateLabel = templateButton != null ? templateButton.GetComponentInChildren<TMP_Text>(true) : null;
+            TextMeshProUGUI label = labelObj.GetComponent<TextMeshProUGUI>();
+            if (templateLabel != null && templateLabel.font != null)
+            {
+                label.font = templateLabel.font;
+            }
+            else if (_selectionPrompt != null && _selectionPrompt.font != null)
+            {
+                label.font = _selectionPrompt.font;
+            }
+
+            label.text = "BOARD THEME";
+            label.fontSize = 13f;
+            label.fontStyle = FontStyles.Bold;
+            label.alignment = TextAlignmentOptions.Center;
+            label.color = Color.white;
+            label.raycastTarget = false;
         }
 
         private void RebuildLobbySession(GameRulesetSnapshot rules)
