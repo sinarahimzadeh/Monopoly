@@ -90,19 +90,20 @@ namespace Ropoly.Presentation.Lobby
                 }
             }
 
+            string roleTag = player.IsBot ? " (BOT)" : string.Empty;
             if (player.IsEliminated)
             {
-                _playerName.text = $"{player.DisplayName}  •  OUT";
+                _playerName.text = $"{player.DisplayName}{roleTag}  •  OUT";
                 _playerName.color = RopolyUiTheme.MutedTextColor;
             }
             else if (player.IsDisconnected)
             {
-                _playerName.text = $"{player.DisplayName}  •  AWAY";
+                _playerName.text = $"{player.DisplayName}{roleTag}  •  AWAY";
                 _playerName.color = RopolyUiTheme.MutedTextColor;
             }
             else
             {
-                _playerName.text = player.DisplayName;
+                _playerName.text = $"{player.DisplayName}{roleTag}";
                 _playerName.color = Color.white;
             }
 

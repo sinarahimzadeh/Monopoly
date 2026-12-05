@@ -71,6 +71,8 @@ namespace Ropoly.Presentation.Lobby
 
         private GameRulesetSnapshot _activeRules;
         private Button _rulesButton;
+        private Button _addBotButton;
+        private Button _removeBotButton;
         private GameSettingsDialogView _settingsDialog;
         private Button _boardThemeButton;
         private BoardThemeDialogView _boardThemeDialog;
@@ -214,6 +216,61 @@ namespace Ropoly.Presentation.Lobby
             RefreshInterface();
         }
 
+        public void TogglePlayerBot(int playerIndex)
+        {
+            if (_session == null ||
+                _session.State.Phase != MatchPhase.Lobby ||
+                playerIndex < 0 ||
+                playerIndex >= _session.State.Players.Count)
+            {
+                return;
+            }
+
+            bool nextIsBot = !_session.State.Players[playerIndex].IsBot;
+            if (!_session.TrySetPlayerBot(playerIndex, nextIsBot))
+            {
+                return;
+            }
+
+            if (nextIsBot && string.IsNullOrWhiteSpace(_session.State.Players[playerIndex].CreatureId))
+            {
+                string firstFreeCreature = FindFirstAvailableCreatureId(playerIndex);
+                if (!string.IsNullOrEmpty(firstFreeCreature))
+                {
+                    _session.TrySelectCreature(playerIndex, firstFreeCreature);
+                }
+
+                if (_activePlayerIndex == playerIndex)
+                {
+                    int nextUnready = FindNextUnreadyPlayer(_activePlayerIndex);
+                    if (nextUnready >= 0)
+                    {
+                        _activePlayerIndex = nextUnready;
+                    }
+                }
+            }
+
+            RefreshInterface();
+        }
+
+        private string FindFirstAvailableCreatureId(int excludePlayerIndex)
+        {
+            if (_creatureRoster == null)
+            {
+                return string.Empty;
+            }
+
+            foreach (CreatureDefinition creature in _creatureRoster.Creatures)
+            {
+                if (!IsCreatureSelectedByAnotherPlayer(creature.CreatureId, excludePlayerIndex))
+                {
+                    return creature.CreatureId;
+                }
+            }
+
+            return string.Empty;
+        }
+
         public void StartMatch()
         {
             if (_session == null || !_session.TryStartMatch())
@@ -238,7 +295,8 @@ namespace Ropoly.Presentation.Lobby
         /// </summary>
         public bool StartOnlineMatch(
             IReadOnlyList<string> creatureIds,
-            GameRulesetSnapshot authoritativeRules = null)
+            GameRulesetSnapshot authoritativeRules = null,
+            IReadOnlyList<bool> botFlags = null)
         {
             if (creatureIds == null ||
                 creatureIds.Count < LocalMatchSession.MinimumPlayers ||
@@ -280,6 +338,11 @@ namespace Ropoly.Presentation.Lobby
 
             for (int index = 0; index < creatureIds.Count; index++)
             {
+                if (botFlags != null && index < botFlags.Count && botFlags[index])
+                {
+                    _session.TrySetPlayerBot(index, true);
+                }
+
                 if (_session.TrySelectCreature(index, creatureIds[index]) !=
                     CreatureSelectionResult.Success)
                 {
@@ -325,6 +388,131 @@ namespace Ropoly.Presentation.Lobby
             }
 
             RopolyUiTheme.ApplyButton(_rulesButton, RopolyUiTheme.SecondaryActionColor);
+            EnsureLobbyBotButtons();
+        }
+
+        private void EnsureLobbyBotButtons()
+        {
+            if (_lobbyOverlay == null || _addBotButton != null)
+            {
+                return;
+            }
+
+            Transform lobbyPanel = _lobbyOverlay.transform.Find("LobbyPanel");
+            if (lobbyPanel == null)
+            {
+                return;
+            }
+
+            TMP_FontAsset font = _selectionPrompt != null ? _selectionPrompt.font : null;
+            _addBotButton = CreateLobbyBotPill(
+                lobbyPanel,
+                "AddBotButton",
+                "+ ADD BOT",
+                new Vector2(224f, 298f),
+                new Vector2(134f, 40f),
+                RopolyUiTheme.PositiveActionColor,
+                font,
+                AddNextBotPlayer);
+
+            _removeBotButton = CreateLobbyBotPill(
+                lobbyPanel,
+                "RemoveBotButton",
+                "- BOT",
+                new Vector2(362f, 298f),
+                new Vector2(114f, 40f),
+                RopolyUiTheme.SecondaryActionColor,
+                font,
+                RemoveLastBotPlayer);
+        }
+
+        private static Button CreateLobbyBotPill(
+            Transform parent,
+            string name,
+            string text,
+            Vector2 anchoredPosition,
+            Vector2 size,
+            Color tint,
+            TMP_FontAsset font,
+            UnityEngine.Events.UnityAction onClick)
+        {
+            var go = new GameObject(name, typeof(RectTransform), typeof(CanvasRenderer), typeof(Image), typeof(Button));
+            go.transform.SetParent(parent, false);
+            RectTransform rect = go.GetComponent<RectTransform>();
+            rect.anchorMin = new Vector2(0.5f, 0.5f);
+            rect.anchorMax = new Vector2(0.5f, 0.5f);
+            rect.pivot = new Vector2(0.5f, 0.5f);
+            rect.anchoredPosition = anchoredPosition;
+            rect.sizeDelta = size;
+
+            Image img = go.GetComponent<Image>();
+            Button btn = go.GetComponent<Button>();
+            btn.targetGraphic = img;
+            btn.onClick.AddListener(onClick);
+            RopolyUiTheme.ApplyButton(btn, tint, usePill: true);
+
+            var lblObj = new GameObject("Label", typeof(RectTransform), typeof(TextMeshProUGUI));
+            lblObj.transform.SetParent(go.transform, false);
+            RectTransform lblRect = lblObj.GetComponent<RectTransform>();
+            lblRect.anchorMin = Vector2.zero;
+            lblRect.anchorMax = Vector2.one;
+            lblRect.offsetMin = Vector2.zero;
+            lblRect.offsetMax = Vector2.zero;
+
+            TextMeshProUGUI label = lblObj.GetComponent<TextMeshProUGUI>();
+            if (font != null)
+            {
+                label.font = font;
+            }
+
+            label.text = text;
+            label.fontSize = 13f;
+            label.fontStyle = FontStyles.Bold;
+            label.alignment = TextAlignmentOptions.Center;
+            label.color = Color.white;
+            label.raycastTarget = false;
+            return btn;
+        }
+
+        private void AddNextBotPlayer()
+        {
+            if (_session == null || _session.State.Phase != MatchPhase.Lobby)
+            {
+                return;
+            }
+
+            IReadOnlyList<PlayerState> players = _session.State.Players;
+            for (int i = 1; i < players.Count; i++)
+            {
+                if (!players[i].IsBot)
+                {
+                    TogglePlayerBot(i);
+                    return;
+                }
+            }
+
+            if (players.Count > 0 && !players[0].IsBot)
+            {
+                TogglePlayerBot(0);
+            }
+        }
+
+        private void RemoveLastBotPlayer()
+        {
+            if (_session == null || _session.State.Phase != MatchPhase.Lobby)
+            {
+                return;
+            }
+
+            IReadOnlyList<PlayerState> players = _session.State.Players;
+            for (int i = players.Count - 1; i >= 0; i--)
+            {
+                if (players[i].IsBot)
+                {
+                    TogglePlayerBot(i);
+                    return;
+                }
+            }
         }
 
         private void StyleGameInterface()
@@ -790,9 +978,11 @@ namespace Ropoly.Presentation.Lobby
 
             int currentCount = _session.State.Players.Count;
             string[] currentCreatures = new string[currentCount];
+            bool[] currentBots = new bool[currentCount];
             for (int i = 0; i < currentCount; i++)
             {
                 currentCreatures[i] = _session.State.Players[i].CreatureId;
+                currentBots[i] = _session.State.Players[i].IsBot;
             }
 
             var board = _boardPreview.BoardDefinition.CreateSnapshot();
@@ -822,6 +1012,11 @@ namespace Ropoly.Presentation.Lobby
 
             for (int i = 0; i < currentCount; i++)
             {
+                if (currentBots[i])
+                {
+                    _session.TrySetPlayerBot(i, true);
+                }
+
                 if (!string.IsNullOrEmpty(currentCreatures[i]))
                 {
                     _session.TrySelectCreature(i, currentCreatures[i]);
@@ -867,7 +1062,7 @@ namespace Ropoly.Presentation.Lobby
         {
             for (int index = 0; index < _playerSlots.Length; index++)
             {
-                _playerSlots[index].Bind(index, SelectPlayer);
+                _playerSlots[index].Bind(index, SelectPlayer, TogglePlayerBot);
             }
 
             for (int index = 0; index < _creatureChoices.Length; index++)
@@ -919,9 +1114,31 @@ namespace Ropoly.Presentation.Lobby
                 option.Refresh(option.PlayerCount == players.Count);
             }
 
+            int botCount = 0;
+            for (int i = 0; i < players.Count; i++)
+            {
+                if (players[i].IsBot)
+                {
+                    botCount++;
+                }
+            }
+
+            if (_addBotButton != null)
+            {
+                _addBotButton.interactable = botCount < players.Count;
+            }
+
+            if (_removeBotButton != null)
+            {
+                _removeBotButton.interactable = botCount > 0;
+            }
+
             int readyCount = CountReadyPlayers();
-            _selectionPrompt.text = $"{players[_activePlayerIndex].DisplayName}  •  CHOOSE YOUR CREATURE";
-            _readyStatus.text = $"{readyCount} / {players.Count} PLAYERS READY";
+            string slotRole = players[_activePlayerIndex].IsBot ? " (BOT)" : string.Empty;
+            _selectionPrompt.text = $"{players[_activePlayerIndex].DisplayName}{slotRole}  •  CHOOSE YOUR CREATURE";
+            _readyStatus.text = botCount > 0
+                ? $"{readyCount} / {players.Count} READY ({botCount} BOT)"
+                : $"{readyCount} / {players.Count} PLAYERS READY";
             _startButton.interactable = _session.CanStart;
             _startButtonLabel.text = _session.CanStart
                 ? "START MATCH"
@@ -1151,9 +1368,11 @@ namespace Ropoly.Presentation.Lobby
             }
 
             string[] chosenCreatures = new string[_session.State.Players.Count];
+            bool[] chosenBots = new bool[_session.State.Players.Count];
             for (int i = 0; i < _session.State.Players.Count; i++)
             {
                 chosenCreatures[i] = _session.State.Players[i].CreatureId;
+                chosenBots[i] = _session.State.Players[i].IsBot;
             }
 
             for (int i = 0; i < _boardPreview.TileCount; i++)
@@ -1191,6 +1410,11 @@ namespace Ropoly.Presentation.Lobby
 
             for (int i = 0; i < chosenCreatures.Length; i++)
             {
+                if (chosenBots[i])
+                {
+                    _session.TrySetPlayerBot(i, true);
+                }
+
                 if (!string.IsNullOrEmpty(chosenCreatures[i]))
                 {
                     _session.TrySelectCreature(i, chosenCreatures[i]);

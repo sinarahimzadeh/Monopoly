@@ -328,13 +328,14 @@ namespace Ropoly.Presentation.Auctions
                 bool isSelected = _selectedBidderSeat == i;
 
                 string status = isElim ? "OUT" : (hasPassed ? "PASSED" : (isLeader ? "LEAD" : $"${player.Cash:N0}"));
-                _playerTabLabels[i].text = $"{player.DisplayName}\n<size=10>{status}</size>";
+                string botTag = player.IsBot ? " [BOT]" : string.Empty;
+                _playerTabLabels[i].text = $"{player.DisplayName}{botTag}\n<size=10>{status}</size>";
 
-                Color tabColor = isSelected ? PurpleColor : (hasPassed || isElim ? new Color(0.1f, 0.08f, 0.14f) : CardColor);
+                Color tabColor = isSelected ? PurpleColor : (hasPassed || isElim || player.IsBot ? new Color(0.1f, 0.08f, 0.14f) : CardColor);
                 var colors = _playerTabButtons[i].colors;
                 colors.normalColor = tabColor;
                 _playerTabButtons[i].colors = colors;
-                _playerTabButtons[i].interactable = !isElim && !hasPassed;
+                _playerTabButtons[i].interactable = !isElim && !hasPassed && !player.IsBot;
             }
         }
 

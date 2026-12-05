@@ -22,7 +22,9 @@ namespace Ropoly.Multiplayer.Protocol
         SelectCreature,
         SetReady,
         StartMatch,
-        UpdateRules
+        UpdateRules,
+        AddBot,
+        RemoveBot
     }
 
     public enum OnlineMatchCommandKind
@@ -83,6 +85,7 @@ namespace Ropoly.Multiplayer.Protocol
         public string CreatureId;
         public bool IsReady;
         public bool IsHost;
+        public bool IsBot;
     }
 
     [Serializable]

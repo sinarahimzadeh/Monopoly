@@ -45,6 +45,8 @@ namespace Ropoly.Multiplayer
         private Button _startButton;
         private TMP_Text _startButtonLabel;
         private Button _rulesButton;
+        private Button _addBotButton;
+        private Button _removeBotButton;
         private GameSettingsDialogView _settingsDialog;
         private Button[] _creatureButtons = Array.Empty<Button>();
 
@@ -215,6 +217,14 @@ namespace Ropoly.Multiplayer
                 new Vector2(-25f, -213f), new Vector2(180f, 46f), Purple, 17f, out _);
             _rulesButton.onClick.AddListener(OpenRulesDialog);
 
+            _addBotButton = CreateButton("AddBotButton", _lobbyPanel.transform, "+ ADD BOT",
+                new Vector2(-277f, -152f), new Vector2(148f, 38f), Emerald, 14f, out _);
+            _addBotButton.onClick.AddListener(() => _service.AddBot());
+
+            _removeBotButton = CreateButton("RemoveBotButton", _lobbyPanel.transform, "- BOT",
+                new Vector2(-121f, -152f), new Vector2(148f, 38f), PanelLight, 14f, out _);
+            _removeBotButton.onClick.AddListener(() => _service.RemoveBot());
+
             _overlay.SetActive(false);
         }
 
@@ -359,6 +369,20 @@ namespace Ropoly.Multiplayer
             _startButton.gameObject.SetActive(_service.IsHost);
             _startButton.interactable = canStart;
             _startButtonLabel.text = canStart ? "START MATCH" : "WAITING FOR READY";
+
+            int maxPlayers = _service.Config?.MaximumPlayers ?? 4;
+            if (_addBotButton != null)
+            {
+                _addBotButton.gameObject.SetActive(_service.IsHost);
+                _addBotButton.interactable = _service.IsHost && players.Length < maxPlayers;
+            }
+
+            if (_removeBotButton != null)
+            {
+                _removeBotButton.gameObject.SetActive(_service.IsHost);
+                _removeBotButton.interactable = _service.IsHost && players.Any(player => player.IsBot);
+            }
+
             RefreshCreatureButtons(local, players);
         }
 
@@ -367,9 +391,11 @@ namespace Ropoly.Multiplayer
             string creature = string.IsNullOrWhiteSpace(player.CreatureId)
                 ? "CHOOSING..."
                 : player.CreatureId.ToUpperInvariant();
-            string host = player.IsHost ? "  •  HOST" : string.Empty;
+            string role = player.IsBot
+                ? "  •  BOT"
+                : (player.IsHost ? "  •  HOST" : string.Empty);
             string ready = player.IsReady ? "READY" : "NOT READY";
-            return $"{player.DisplayName}{host}\n<color=#{ColorUtility.ToHtmlStringRGB(player.IsReady ? Mint : Pink)}>{creature}  •  {ready}</color>";
+            return $"{player.DisplayName}{role}\n<color=#{ColorUtility.ToHtmlStringRGB(player.IsReady ? Mint : Pink)}>{creature}  •  {ready}</color>";
         }
 
         private void RefreshCreatureButtons(

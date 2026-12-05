@@ -27,6 +27,7 @@ namespace Ropoly.Multiplayer
         private DiceController _dice;
         private bool _matchReady;
         private bool _initialized;
+        private readonly BotTurnPacer _botPacer = new BotTurnPacer();
 
         public static void Install(OnlineGameService service)
         {
@@ -58,13 +59,14 @@ namespace Ropoly.Multiplayer
                 .OrderBy(player => player.SeatIndex)
                 .ToArray();
             string[] creatureIds = players.Select(player => player.CreatureId).ToArray();
+            bool[] botFlags = players.Select(player => player.IsBot).ToArray();
             GameRulesetSnapshot authoritativeRules = !string.IsNullOrEmpty(_service.LobbyState?.RulesJson)
                 ? GameRulesetData.FromJson(_service.LobbyState.RulesJson).ToSnapshot()
                 : _service.CurrentRules;
 
             if (players.Length < LocalMatchSession.MinimumPlayers ||
                 creatureIds.Any(string.IsNullOrWhiteSpace) ||
-                !_lobby.StartOnlineMatch(creatureIds, authoritativeRules))
+                !_lobby.StartOnlineMatch(creatureIds, authoritativeRules, botFlags))
             {
                 Debug.LogError("The authoritative online lobby could not be applied to the Game scene.", this);
                 yield break;
@@ -100,6 +102,50 @@ namespace Ropoly.Multiplayer
             bool ownsTurn = _service.LocalSeatIndex ==
                             _lobby.Session.State.Turn.CurrentPlayerIndex;
             _dice.SetExternalInputAllowed(_matchReady && ownsTurn);
+
+            if (_matchReady &&
+                _service != null &&
+                _service.IsHost &&
+                _lobby.Session.State.Phase == MatchPhase.InProgress &&
+                !_dice.IsBusy)
+            {
+                BotDecision decision = _botPacer.Tick(_lobby.Session, _dice.PendingUpgradeTileIndex, Time.deltaTime);
+                if (decision.Kind != BotActionKind.None)
+                {
+                    ExecuteHostBotDecision(decision);
+                }
+            }
+            else
+            {
+                _botPacer.Reset();
+            }
+        }
+
+        private void ExecuteHostBotDecision(BotDecision decision)
+        {
+            OnlineMatchEventData matchEvent = decision.Kind switch
+            {
+                BotActionKind.RollDice => ApplyHostDiceRoll(),
+                BotActionKind.AdvanceTurn => ApplyHostAdvanceTurn(),
+                BotActionKind.PurchaseProperty => ApplyHostPropertyPurchase(),
+                BotActionKind.DeclineProperty => ApplyHostPropertyDecline(),
+                BotActionKind.UpgradeProperty => ApplyHostPropertyUpgrade(decision.IntValue),
+                BotActionKind.UseDetentionWaiver => ApplyHostDetentionWaiver(),
+                BotActionKind.PayDetentionBail => ApplyHostDetentionBail(),
+                BotActionKind.MortgageProperty => ApplyHostMortgage(decision.IntValue),
+                BotActionKind.SellProperty => ApplyHostSale(decision.IntValue),
+                BotActionKind.DeclareBankruptcy => ApplyHostBankruptcy(),
+                BotActionKind.PlaceAuctionBid => ApplyHostAuctionBid(decision.PlayerIndex, decision.IntValue),
+                BotActionKind.PassAuction => ApplyHostAuctionPass(decision.PlayerIndex),
+                BotActionKind.AcceptTrade => ApplyHostAcceptTrade(decision.PlayerIndex),
+                BotActionKind.RejectTrade => ApplyHostRejectTrade(decision.PlayerIndex),
+                _ => null
+            };
+
+            if (matchEvent != null)
+            {
+                _service.BroadcastMatchEvent(matchEvent);
+            }
         }
 
         private void OnDestroy()
@@ -170,8 +216,10 @@ namespace Ropoly.Multiplayer
                     _readyClients.Add(senderClientId);
                 }
 
-                int expectedCount = _service.LobbyState.Players?.Length ?? 0;
-                if (!_matchReady && expectedCount >= 2 && _readyClients.Count >= expectedCount)
+                OnlineLobbyPlayerData[] lobbyPlayers = _service.LobbyState.Players ?? Array.Empty<OnlineLobbyPlayerData>();
+                int expectedTotal = lobbyPlayers.Length;
+                int expectedHumans = lobbyPlayers.Count(player => !player.IsBot);
+                if (!_matchReady && expectedTotal >= 2 && expectedHumans >= 1 && _readyClients.Count >= expectedHumans)
                 {
                     _matchReady = true;
                     _service.BroadcastMatchEvent(new OnlineMatchEventData

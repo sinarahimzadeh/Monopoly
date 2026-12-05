@@ -165,6 +165,25 @@ namespace Ropoly.Presentation.Dice
         private bool _externalAuthorityConfigured;
         private bool _externalSimulationAuthority;
         private int _localSeatIndex = -1;
+        private readonly BotTurnPacer _botPacer = new BotTurnPacer();
+
+        public int PendingUpgradeTileIndex => _pendingUpgradeTileIndex;
+        public bool IsCurrentPlayerBot
+        {
+            get
+            {
+                TurnState turn = _lobby?.Session?.State?.Turn;
+                if (turn == null)
+                {
+                    return false;
+                }
+
+                IReadOnlyList<PlayerState> players = _lobby.Session.State.Players;
+                return turn.CurrentPlayerIndex >= 0 &&
+                       turn.CurrentPlayerIndex < players.Count &&
+                       players[turn.CurrentPlayerIndex].IsBot;
+            }
+        }
 
         public bool IsRolling => _rollRoutine != null;
         public bool IsMoving => _movementRoutine != null;
@@ -268,10 +287,68 @@ namespace Ropoly.Presentation.Dice
 
             if (_lobby.Session.State.Phase == MatchPhase.Finished || IsBusy)
             {
+                _botPacer.Reset();
                 return;
             }
 
             UpdateTurnTimerDisplay();
+            if (!_externalAuthorityConfigured)
+            {
+                BotDecision decision = _botPacer.Tick(_lobby.Session, _pendingUpgradeTileIndex, Time.deltaTime);
+                if (decision.Kind != BotActionKind.None)
+                {
+                    ExecuteLocalBotDecision(decision);
+                }
+            }
+        }
+
+        private void ExecuteLocalBotDecision(BotDecision decision)
+        {
+            switch (decision.Kind)
+            {
+                case BotActionKind.RollDice:
+                    RollDice();
+                    break;
+                case BotActionKind.PurchaseProperty:
+                    PurchaseCurrentProperty();
+                    break;
+                case BotActionKind.DeclineProperty:
+                    ApplyExternalPropertyDecline();
+                    break;
+                case BotActionKind.UpgradeProperty:
+                    ApplyExternalPropertyUpgrade(decision.IntValue);
+                    break;
+                case BotActionKind.UseDetentionWaiver:
+                    ApplyExternalDetentionWaiver();
+                    break;
+                case BotActionKind.PayDetentionBail:
+                    ApplyExternalDetentionBail();
+                    break;
+                case BotActionKind.MortgageProperty:
+                    ApplyExternalMortgageProperty(decision.IntValue);
+                    break;
+                case BotActionKind.SellProperty:
+                    ApplyExternalSellProperty(decision.IntValue);
+                    break;
+                case BotActionKind.DeclareBankruptcy:
+                    ApplyExternalBankruptcy();
+                    break;
+                case BotActionKind.AdvanceTurn:
+                    AdvanceTurn();
+                    break;
+                case BotActionKind.PlaceAuctionBid:
+                    _lobby.Session.TryPlaceAuctionBid(decision.PlayerIndex, decision.IntValue);
+                    break;
+                case BotActionKind.PassAuction:
+                    _lobby.Session.TryPassAuction(decision.PlayerIndex);
+                    break;
+                case BotActionKind.AcceptTrade:
+                    ApplyExternalAcceptTrade(decision.PlayerIndex);
+                    break;
+                case BotActionKind.RejectTrade:
+                    ApplyExternalRejectTrade(decision.PlayerIndex);
+                    break;
+            }
         }
 
         private void UpdateTurnTimerDisplay()
@@ -317,7 +394,7 @@ namespace Ropoly.Presentation.Dice
 
         public void HandlePrimaryAction()
         {
-            if (_lobby.Session == null || IsBusy || !_externalInputAllowed)
+            if (_lobby.Session == null || IsBusy || !_externalInputAllowed || IsCurrentPlayerBot)
             {
                 return;
             }
@@ -381,7 +458,7 @@ namespace Ropoly.Presentation.Dice
 
         public void HandleSecondaryAction()
         {
-            if (_lobby.Session == null || IsBusy || !_externalInputAllowed)
+            if (_lobby.Session == null || IsBusy || !_externalInputAllowed || IsCurrentPlayerBot)
             {
                 return;
             }
@@ -615,7 +692,23 @@ namespace Ropoly.Presentation.Dice
             _primaryButtonLabel.text = "NEXT PLAYER";
             _primaryButton.interactable = true;
             _boardPreview.SetStatusText(GameDialogCatalog.Get(GameDialogKeys.UpgradeComplete));
+            EnforceBotButtonLock();
             return true;
+        }
+
+        private void EnforceBotButtonLock()
+        {
+            if (!IsCurrentPlayerBot)
+            {
+                return;
+            }
+
+            _primaryButton.interactable = false;
+            _secondaryButton.interactable = false;
+            if (_lobby?.Session?.State?.Turn?.Phase == TurnPhase.AwaitingRoll)
+            {
+                _primaryButtonLabel.text = "BOT TURN";
+            }
         }
 
         public bool ApplyExternalDetentionWaiver()
@@ -722,7 +815,7 @@ namespace Ropoly.Presentation.Dice
                 return;
             }
 
-            if (!_externalInputAllowed)
+            if (!_externalInputAllowed || IsCurrentPlayerBot)
             {
                 _primaryButton.interactable = false;
                 _secondaryButton.interactable = false;
@@ -1529,6 +1622,8 @@ namespace Ropoly.Presentation.Dice
             {
                 _primaryButtonLabel.text = "ROLL AGAIN";
             }
+
+            EnforceBotButtonLock();
         }
 
         private void UpgradePendingProperty()
@@ -1562,11 +1657,14 @@ namespace Ropoly.Presentation.Dice
                     ("amount", $"{payment.Amount:N0}"),
                     ("property", payment.PropertyDisplayName.ToUpperInvariant()),
                     ("reward", startReward)));
-                _debtResolutionView?.Show(
-                    _lobby.Session,
-                    MortgageProperty,
-                    SellProperty,
-                    DeclareBankruptcy);
+                if (!payer.IsBot)
+                {
+                    _debtResolutionView?.Show(
+                        _lobby.Session,
+                        MortgageProperty,
+                        SellProperty,
+                        DeclareBankruptcy);
+                }
                 return;
             }
 
@@ -1606,6 +1704,7 @@ namespace Ropoly.Presentation.Dice
                 payer.BoardPosition,
                 $"-${payment.Amount:N0}",
                 new Color(0.98f, 0.42f, 0.52f, 1f));
+            EnforceBotButtonLock();
         }
 
         private void FinishPropertyDecision(string message)
@@ -1616,6 +1715,7 @@ namespace Ropoly.Presentation.Dice
             _primaryButtonLabel.text = "NEXT PLAYER";
             _primaryButton.interactable = true;
             _boardPreview.SetStatusText(message);
+            EnforceBotButtonLock();
         }
 
         private void UpdateAnimatedDie(
@@ -1697,6 +1797,8 @@ namespace Ropoly.Presentation.Dice
                     GameDialogKeys.PlayerRollTurn,
                     ("player", player.DisplayName)));
             }
+
+            EnforceBotButtonLock();
         }
 
         private void MortgageProperty(int tileIndex)

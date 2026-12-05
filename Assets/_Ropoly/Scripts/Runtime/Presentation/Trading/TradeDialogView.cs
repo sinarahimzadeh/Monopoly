@@ -238,31 +238,31 @@ namespace Ropoly.Presentation.Trading
             _proposalPanel = CreatePanel("ProposalPanel", parent, Color.clear);
             Stretch(_proposalPanel.GetComponent<RectTransform>());
 
-            CreateText("Title", _proposalPanel.transform, "PROPOSE A DEAL", 32f, FontStyles.Bold,
-                TextAlignmentOptions.Center, new Vector2(0f, 305f), new Vector2(600f, 44f), Color.white);
+            CreateText("Title", _proposalPanel.transform, "PROPOSE A DEAL", 28f, FontStyles.Bold,
+                TextAlignmentOptions.Center, new Vector2(0f, 298f), new Vector2(540f, 40f), Color.white);
 
             Button closeButton = CreateButton("CloseButton", _proposalPanel.transform, "CANCEL",
-                new Vector2(-410f, 305f), new Vector2(100f, 38f), CardColor, 15f, out _);
+                new Vector2(-396f, 298f), new Vector2(108f, 36f), RopolyUiTheme.SecondaryActionColor, 14f, out _);
             closeButton.onClick.AddListener(CloseAllModals);
 
             // Target selector row
-            CreateText("TargetLabel", _proposalPanel.transform, "TRADE WITH:", 16f, FontStyles.Bold,
-                TextAlignmentOptions.Left, new Vector2(-410f, 255f), new Vector2(140f, 30f), MintColor);
+            CreateText("TargetLabel", _proposalPanel.transform, "TRADE WITH:", 14.5f, FontStyles.Bold,
+                TextAlignmentOptions.Left, new Vector2(-366f, 246f), new Vector2(148f, 30f), MintColor);
             GameObject targetContainer = CreatePanel("TargetButtons", _proposalPanel.transform, Color.clear);
             SetRect(targetContainer.GetComponent<RectTransform>(), new Vector2(0.5f, 0.5f),
-                new Vector2(40f, 255f), new Vector2(650f, 36f));
+                new Vector2(82f, 246f), new Vector2(700f, 38f));
             _targetButtonsContainer = targetContainer.transform;
 
             // Two columns: Left (Offer), Right (Receive)
-            BuildOfferColumn(_proposalPanel.transform, isOffered: true, xPos: -230f);
-            BuildOfferColumn(_proposalPanel.transform, isOffered: false, xPos: 230f);
+            BuildOfferColumn(_proposalPanel.transform, isOffered: true, xPos: -228f);
+            BuildOfferColumn(_proposalPanel.transform, isOffered: false, xPos: 228f);
 
             // Bottom bar
-            _validationText = CreateText("Validation", _proposalPanel.transform, "SELECT ITEMS TO TRADE", 16f, FontStyles.Bold,
-                TextAlignmentOptions.Center, new Vector2(0f, -270f), new Vector2(500f, 30f), MintColor);
+            _validationText = CreateText("Validation", _proposalPanel.transform, "SELECT ITEMS TO TRADE", 14f, FontStyles.Bold,
+                TextAlignmentOptions.Center, new Vector2(0f, -264f), new Vector2(760f, 26f), MintColor);
 
             _proposeButton = CreateButton("ProposeButton", _proposalPanel.transform, "SEND OFFER",
-                new Vector2(0f, -308f), new Vector2(260f, 46f), GreenColor, 18f, out _);
+                new Vector2(0f, -304f), new Vector2(250f, 44f), GreenColor, 17f, out _);
             _proposeButton.onClick.AddListener(SubmitProposal);
         }
 
@@ -274,24 +274,24 @@ namespace Ropoly.Presentation.Trading
 
             GameObject col = CreatePanel($"{prefix}Col", parent, CardColor);
             SetRect(col.GetComponent<RectTransform>(), new Vector2(0.5f, 0.5f),
-                new Vector2(xPos, -5f), new Vector2(440f, 470f));
+                new Vector2(xPos, -14f), new Vector2(436f, 452f));
 
-            CreateText($"{prefix}Title", col.transform, title, 22f, FontStyles.Bold,
-                TextAlignmentOptions.Center, new Vector2(0f, 215f), new Vector2(400f, 32f), titleColor);
+            CreateText($"{prefix}Title", col.transform, title, 20f, FontStyles.Bold,
+                TextAlignmentOptions.Center, new Vector2(0f, 196f), new Vector2(390f, 30f), titleColor);
 
             // Cash row
-            CreateText($"{prefix}CashLabel", col.transform, "CASH:", 16f, FontStyles.Bold,
-                TextAlignmentOptions.Left, new Vector2(-160f, 175f), new Vector2(80f, 28f), Color.white);
+            CreateText($"{prefix}CashLabel", col.transform, "CASH:", 14f, FontStyles.Bold,
+                TextAlignmentOptions.Left, new Vector2(-166f, 152f), new Vector2(68f, 28f), Color.white);
 
-            TMP_Text cashText = CreateText($"{prefix}CashVal", col.transform, "$0", 18f, FontStyles.Bold,
-                TextAlignmentOptions.Center, new Vector2(20f, 175f), new Vector2(100f, 28f), MintColor);
+            TMP_Text cashText = CreateText($"{prefix}CashVal", col.transform, "$0", 17f, FontStyles.Bold,
+                TextAlignmentOptions.Center, new Vector2(24f, 152f), new Vector2(76f, 28f), MintColor);
             if (isOffered) _offeredCashText = cashText;
             else _requestedCashText = cashText;
 
-            Button minus50 = CreateButton($"{prefix}Minus50", col.transform, "-50", new Vector2(-80f, 175f), new Vector2(50f, 28f), PurpleColor, 13f, out _);
-            Button minus10 = CreateButton($"{prefix}Minus10", col.transform, "-10", new Vector2(-25f, 175f), new Vector2(50f, 28f), PurpleColor, 13f, out _);
-            Button plus10 = CreateButton($"{prefix}Plus10", col.transform, "+10", new Vector2(80f, 175f), new Vector2(50f, 28f), PurpleColor, 13f, out _);
-            Button plus50 = CreateButton($"{prefix}Plus50", col.transform, "+50", new Vector2(135f, 175f), new Vector2(50f, 28f), PurpleColor, 13f, out _);
+            Button minus50 = CreateButton($"{prefix}Minus50", col.transform, "-50", new Vector2(-94f, 152f), new Vector2(46f, 30f), PurpleColor, 12.5f, out _);
+            Button minus10 = CreateButton($"{prefix}Minus10", col.transform, "-10", new Vector2(-44f, 152f), new Vector2(46f, 30f), PurpleColor, 12.5f, out _);
+            Button plus10 = CreateButton($"{prefix}Plus10", col.transform, "+10", new Vector2(94f, 152f), new Vector2(46f, 30f), PurpleColor, 12.5f, out _);
+            Button plus50 = CreateButton($"{prefix}Plus50", col.transform, "+50", new Vector2(144f, 152f), new Vector2(46f, 30f), PurpleColor, 12.5f, out _);
 
             minus50.onClick.AddListener(() => AdjustCash(isOffered, -50));
             minus10.onClick.AddListener(() => AdjustCash(isOffered, -10));
@@ -299,25 +299,25 @@ namespace Ropoly.Presentation.Trading
             plus50.onClick.AddListener(() => AdjustCash(isOffered, 50));
 
             // Waivers row
-            CreateText($"{prefix}WaiverLabel", col.transform, "WAIVERS:", 15f, FontStyles.Bold,
-                TextAlignmentOptions.Left, new Vector2(-160f, 135f), new Vector2(100f, 26f), Color.white);
-            TMP_Text waiverText = CreateText($"{prefix}WaiverVal", col.transform, "0", 17f, FontStyles.Bold,
-                TextAlignmentOptions.Center, new Vector2(20f, 135f), new Vector2(60f, 26f), MintColor);
+            CreateText($"{prefix}WaiverLabel", col.transform, "WAIVERS:", 14f, FontStyles.Bold,
+                TextAlignmentOptions.Left, new Vector2(-154f, 112f), new Vector2(92f, 26f), Color.white);
+            TMP_Text waiverText = CreateText($"{prefix}WaiverVal", col.transform, "0", 16f, FontStyles.Bold,
+                TextAlignmentOptions.Center, new Vector2(24f, 112f), new Vector2(76f, 26f), MintColor);
             if (isOffered) _offeredWaiversText = waiverText;
             else _requestedWaiversText = waiverText;
 
-            Button minusW = CreateButton($"{prefix}MinusW", col.transform, "-", new Vector2(-40f, 135f), new Vector2(36f, 26f), PurpleColor, 15f, out _);
-            Button plusW = CreateButton($"{prefix}PlusW", col.transform, "+", new Vector2(75f, 135f), new Vector2(36f, 26f), PurpleColor, 15f, out _);
+            Button minusW = CreateButton($"{prefix}MinusW", col.transform, "-", new Vector2(-44f, 112f), new Vector2(46f, 28f), PurpleColor, 15f, out _);
+            Button plusW = CreateButton($"{prefix}PlusW", col.transform, "+", new Vector2(94f, 112f), new Vector2(46f, 28f), PurpleColor, 15f, out _);
             minusW.onClick.AddListener(() => AdjustWaivers(isOffered, -1));
             plusW.onClick.AddListener(() => AdjustWaivers(isOffered, 1));
 
-            // Properties label & container
-            CreateText($"{prefix}PropLabel", col.transform, "PROPERTIES (CLICK TO SELECT):", 14f, FontStyles.Bold,
-                TextAlignmentOptions.Left, new Vector2(-190f, 95f), new Vector2(380f, 24f), new Color(0.76f, 0.72f, 0.86f));
+            // Properties label & container (kept strictly centered inside the 436px column)
+            CreateText($"{prefix}PropLabel", col.transform, "PROPERTIES (CLICK TO SELECT)", 12.5f, FontStyles.Bold,
+                TextAlignmentOptions.Left, new Vector2(0f, 72f), new Vector2(400f, 22f), new Color(0.76f, 0.72f, 0.86f));
 
-            GameObject propContainer = CreatePanel($"{prefix}Props", col.transform, Color.clear);
+            GameObject propContainer = CreatePanel($"{prefix}Props", col.transform, RopolyUiTheme.SubPanelBackground);
             SetRect(propContainer.GetComponent<RectTransform>(), new Vector2(0.5f, 0.5f),
-                new Vector2(0f, -80f), new Vector2(410f, 310f));
+                new Vector2(0f, -80f), new Vector2(404f, 266f));
 
             if (isOffered) _offeredPropertiesContainer = propContainer.transform;
             else _requestedPropertiesContainer = propContainer.transform;
@@ -328,33 +328,33 @@ namespace Ropoly.Presentation.Trading
             _incomingPanel = CreatePanel("IncomingPanel", parent, Color.clear);
             Stretch(_incomingPanel.GetComponent<RectTransform>());
 
-            _incomingHeadingText = CreateText("IncomingTitle", _incomingPanel.transform, "INCOMING TRADE OFFER", 32f, FontStyles.Bold,
-                TextAlignmentOptions.Center, new Vector2(0f, 280f), new Vector2(700f, 44f), MintColor);
+            _incomingHeadingText = CreateText("IncomingTitle", _incomingPanel.transform, "INCOMING TRADE OFFER", 30f, FontStyles.Bold,
+                TextAlignmentOptions.Center, new Vector2(0f, 280f), new Vector2(760f, 44f), MintColor);
 
             GameObject offerBox = CreatePanel("TheyOfferBox", _incomingPanel.transform, CardColor);
-            SetRect(offerBox.GetComponent<RectTransform>(), new Vector2(0.5f, 0.5f), new Vector2(-220f, 20f), new Vector2(400f, 440f));
-            CreateText("TheyOfferTitle", offerBox.transform, "THEY OFFER YOU:", 20f, FontStyles.Bold,
-                TextAlignmentOptions.Center, new Vector2(0f, 195f), new Vector2(360f, 30f), GreenColor);
+            SetRect(offerBox.GetComponent<RectTransform>(), new Vector2(0.5f, 0.5f), new Vector2(-224f, 16f), new Vector2(412f, 430f));
+            CreateText("TheyOfferTitle", offerBox.transform, "THEY OFFER YOU:", 19f, FontStyles.Bold,
+                TextAlignmentOptions.Center, new Vector2(0f, 188f), new Vector2(360f, 30f), GreenColor);
             _incomingOfferedSummary = CreateText("TheyOfferSummary", offerBox.transform, "", 16f, FontStyles.Normal,
-                TextAlignmentOptions.TopLeft, new Vector2(0f, -20f), new Vector2(360f, 370f), Color.white);
+                TextAlignmentOptions.TopLeft, new Vector2(0f, -20f), new Vector2(360f, 360f), Color.white);
 
             GameObject requestBox = CreatePanel("TheyWantBox", _incomingPanel.transform, CardColor);
-            SetRect(requestBox.GetComponent<RectTransform>(), new Vector2(0.5f, 0.5f), new Vector2(220f, 20f), new Vector2(400f, 440f));
-            CreateText("TheyWantTitle", requestBox.transform, "THEY REQUEST FROM YOU:", 20f, FontStyles.Bold,
-                TextAlignmentOptions.Center, new Vector2(0f, 195f), new Vector2(360f, 30f), CoralColor);
+            SetRect(requestBox.GetComponent<RectTransform>(), new Vector2(0.5f, 0.5f), new Vector2(224f, 16f), new Vector2(412f, 430f));
+            CreateText("TheyWantTitle", requestBox.transform, "THEY REQUEST FROM YOU:", 19f, FontStyles.Bold,
+                TextAlignmentOptions.Center, new Vector2(0f, 188f), new Vector2(360f, 30f), CoralColor);
             _incomingRequestedSummary = CreateText("TheyWantSummary", requestBox.transform, "", 16f, FontStyles.Normal,
-                TextAlignmentOptions.TopLeft, new Vector2(0f, -20f), new Vector2(360f, 370f), Color.white);
+                TextAlignmentOptions.TopLeft, new Vector2(0f, -20f), new Vector2(360f, 360f), Color.white);
 
             _acceptButton = CreateButton("AcceptBtn", _incomingPanel.transform, "ACCEPT DEAL",
-                new Vector2(-200f, -280f), new Vector2(220f, 50f), GreenColor, 18f, out _);
+                new Vector2(-250f, -274f), new Vector2(220f, 48f), GreenColor, 17f, out _);
             _acceptButton.onClick.AddListener(AcceptIncomingTrade);
 
             _counterButton = CreateButton("CounterBtn", _incomingPanel.transform, "COUNTER-OFFER",
-                new Vector2(40f, -280f), new Vector2(220f, 50f), PurpleColor, 17f, out _);
+                new Vector2(0f, -274f), new Vector2(220f, 48f), PurpleColor, 17f, out _);
             _counterButton.onClick.AddListener(CounterIncomingTrade);
 
             _rejectButton = CreateButton("RejectBtn", _incomingPanel.transform, "REJECT DEAL",
-                new Vector2(280f, -280f), new Vector2(220f, 50f), CoralColor, 18f, out _);
+                new Vector2(250f, -274f), new Vector2(220f, 48f), CoralColor, 17f, out _);
             _rejectButton.onClick.AddListener(RejectIncomingTrade);
 
             _incomingPanel.SetActive(false);
@@ -490,8 +490,8 @@ namespace Ropoly.Presentation.Trading
                 Destroy(child.gameObject);
             }
 
-            float buttonWidth = 140f;
-            float gap = 10f;
+            float buttonWidth = 156f;
+            float gap = 12f;
             int count = 0;
             for (int i = 0; i < _session.State.Players.Count; i++)
             {
@@ -503,10 +503,13 @@ namespace Ropoly.Presentation.Trading
                 int seatIndex = i;
                 PlayerState player = _session.State.Players[i];
                 Color btnColor = (seatIndex == _targetSeat) ? MintColor : CardColor;
-                float x = count * (buttonWidth + gap) - 180f;
+                float x = (count * (buttonWidth + gap)) - 262f;
+                string displayName = player.IsBot
+                    ? $"{player.DisplayName.ToUpperInvariant()} (BOT)"
+                    : player.DisplayName.ToUpperInvariant();
 
-                Button btn = CreateButton($"TargetBtn_{seatIndex}", _targetButtonsContainer, player.DisplayName.ToUpperInvariant(),
-                    new Vector2(x, 0f), new Vector2(buttonWidth, 34f), btnColor, 14f, out TMP_Text lbl);
+                Button btn = CreateButton($"TargetBtn_{seatIndex}", _targetButtonsContainer, displayName,
+                    new Vector2(x, 0f), new Vector2(buttonWidth, 34f), btnColor, 12.5f, out TMP_Text lbl);
                 if (seatIndex == _targetSeat)
                 {
                     lbl.color = Color.black;
@@ -575,7 +578,7 @@ namespace Ropoly.Presentation.Trading
             }
 
             IReadOnlyList<PropertyState> owned = _session.GetPropertiesOwnedBy(playerIndex);
-            float startY = 110f;
+            float startY = 106f;
             float stepY = 36f;
             int rowIndex = 0;
 
@@ -590,7 +593,7 @@ namespace Ropoly.Presentation.Trading
                 int tileIndex = prop.TileIndex;
                 bool isSelected = selectedSet.Contains(tileIndex);
                 string tileName = _boardPreview != null ? _boardPreview.GetTileDisplayName(tileIndex) : prop.DisplayName;
-                string label = isSelected ? $"✓ {tileName.ToUpperInvariant()}" : tileName.ToUpperInvariant();
+                string label = isSelected ? $"[+] {tileName.ToUpperInvariant()}" : tileName.ToUpperInvariant();
                 if (prop.IsMortgaged) label += " (MORTGAGED)";
 
                 Color btnColor = isSelected ? CardSelectedColor : PanelColor;
@@ -598,7 +601,7 @@ namespace Ropoly.Presentation.Trading
                 if (rowIndex >= 7) break; // visible limit per column
 
                 Button btn = CreateButton($"Prop_{tileIndex}", container, label,
-                    new Vector2(0f, y), new Vector2(380f, 32f), btnColor, 13f, out TMP_Text text);
+                    new Vector2(0f, y), new Vector2(376f, 32f), btnColor, 12.5f, out TMP_Text text);
                 if (isSelected)
                 {
                     text.color = MintColor;
@@ -616,7 +619,7 @@ namespace Ropoly.Presentation.Trading
             if (rowIndex == 0)
             {
                 CreateText("NoProps", container, "NO UNIMPROVED PROPERTIES", 14f, FontStyles.Normal,
-                    TextAlignmentOptions.Center, new Vector2(0f, 40f), new Vector2(360f, 30f), new Color(0.6f, 0.6f, 0.7f));
+                    TextAlignmentOptions.Center, Vector2.zero, new Vector2(360f, 30f), new Color(0.6f, 0.6f, 0.7f));
             }
         }
 
@@ -880,7 +883,9 @@ namespace Ropoly.Presentation.Trading
             var rect = go.GetComponent<RectTransform>();
             rect.anchoredPosition = position;
             rect.sizeDelta = size;
+            var img = go.GetComponent<Image>();
             var button = go.AddComponent<Button>();
+            button.targetGraphic = img;
             labelComponent = CreateText("Label", go.transform, label, fontSize, FontStyles.Bold,
                 TextAlignmentOptions.Center, Vector2.zero, size, Color.white);
             RopolyUiTheme.ApplyButton(button, buttonColor, usePill: size.y <= 38f);

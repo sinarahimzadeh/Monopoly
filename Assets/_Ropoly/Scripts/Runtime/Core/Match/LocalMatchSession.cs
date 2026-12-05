@@ -404,6 +404,19 @@ namespace Ropoly.Core.Match
             return CreatureSelectionResult.Success;
         }
 
+        public bool TrySetPlayerBot(int playerIndex, bool isBot)
+        {
+            if (State.Phase != MatchPhase.Lobby ||
+                playerIndex < 0 ||
+                playerIndex >= State.Players.Count)
+            {
+                return false;
+            }
+
+            State.MutablePlayers[playerIndex].SetBot(isBot);
+            return true;
+        }
+
         public bool TryStartMatch()
         {
             if (!CanStart)

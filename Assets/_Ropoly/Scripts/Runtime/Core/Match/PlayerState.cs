@@ -41,6 +41,12 @@ namespace Ropoly.Core.Match
         public bool IsInDetention { get; private set; }
         public int DetentionTurns { get; private set; }
         public int HeldDetentionWaivers { get; private set; }
+        public bool IsBot { get; private set; }
+
+        internal void SetBot(bool isBot)
+        {
+            IsBot = isBot;
+        }
 
         internal void SelectCreature(string creatureId)
         {

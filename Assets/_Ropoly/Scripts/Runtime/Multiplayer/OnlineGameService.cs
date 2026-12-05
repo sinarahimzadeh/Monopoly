@@ -379,6 +379,22 @@ namespace Ropoly.Multiplayer
             });
         }
 
+        public void AddBot()
+        {
+            SendLobbyCommand(new OnlineLobbyCommandData
+            {
+                Kind = OnlineLobbyCommandKind.AddBot
+            });
+        }
+
+        public void RemoveBot()
+        {
+            SendLobbyCommand(new OnlineLobbyCommandData
+            {
+                Kind = OnlineLobbyCommandKind.RemoveBot
+            });
+        }
+
         public void SendMatchCommand(OnlineMatchCommandKind commandKind, int intValue = -1, string stringValue = null)
         {
             var command = new OnlineMatchCommandData
@@ -415,7 +431,7 @@ namespace Ropoly.Multiplayer
         public bool TryGetSeatIndex(ulong clientId, out int seatIndex)
         {
             string id = clientId.ToString();
-            OnlineLobbyPlayerData player = _hostPlayers.FirstOrDefault(item => item.ClientId == id);
+            OnlineLobbyPlayerData player = _hostPlayers.FirstOrDefault(item => !item.IsBot && item.ClientId == id);
             seatIndex = player?.SeatIndex ?? -1;
             return seatIndex >= 0;
         }
@@ -609,10 +625,22 @@ namespace Ropoly.Multiplayer
         private void AddHostPlayer(ulong clientId)
         {
             string id = clientId.ToString();
-            if (_hostPlayers.Any(player => player.ClientId == id) ||
-                _hostPlayers.Count >= _config.MaximumPlayers)
+            if (_hostPlayers.Any(player => !player.IsBot && player.ClientId == id))
             {
                 return;
+            }
+
+            if (_hostPlayers.Count >= _config.MaximumPlayers)
+            {
+                // Make room for a joining human by replacing the last bot slot if any.
+                int lastBotIndex = _hostPlayers.FindLastIndex(player => player.IsBot);
+                if (lastBotIndex < 0)
+                {
+                    return;
+                }
+
+                _hostPlayers.RemoveAt(lastBotIndex);
+                ReindexHostPlayers();
             }
 
             _hostPlayers.Add(new OnlineLobbyPlayerData
@@ -622,7 +650,8 @@ namespace Ropoly.Multiplayer
                 DisplayName = $"PLAYER {_hostPlayers.Count + 1}",
                 CreatureId = string.Empty,
                 IsReady = false,
-                IsHost = clientId == NetworkManager.ServerClientId
+                IsHost = clientId == NetworkManager.ServerClientId,
+                IsBot = false
             });
         }
 
@@ -704,6 +733,20 @@ namespace Ropoly.Multiplayer
                     }
                     break;
 
+                case OnlineLobbyCommandKind.AddBot:
+                    if (senderClientId == NetworkManager.ServerClientId)
+                    {
+                        TryAddHostBot();
+                    }
+                    break;
+
+                case OnlineLobbyCommandKind.RemoveBot:
+                    if (senderClientId == NetworkManager.ServerClientId)
+                    {
+                        TryRemoveHostBot();
+                    }
+                    break;
+
                 case OnlineLobbyCommandKind.StartMatch:
                     if (senderClientId == NetworkManager.ServerClientId && CanStartMatch())
                     {
@@ -773,6 +816,52 @@ namespace Ropoly.Multiplayer
             }
         }
 
+        private void TryAddHostBot()
+        {
+            if (_hostPlayers.Count >= _config.MaximumPlayers || _config?.CreatureRoster == null)
+            {
+                return;
+            }
+
+            string freeCreatureId = string.Empty;
+            foreach (var creature in _config.CreatureRoster.Creatures)
+            {
+                if (!_hostPlayers.Any(item => item.CreatureId == creature.CreatureId))
+                {
+                    freeCreatureId = creature.CreatureId;
+                    break;
+                }
+            }
+
+            if (string.IsNullOrEmpty(freeCreatureId))
+            {
+                return;
+            }
+
+            _hostPlayers.Add(new OnlineLobbyPlayerData
+            {
+                ClientId = $"bot-{Guid.NewGuid():N}",
+                SeatIndex = _hostPlayers.Count,
+                DisplayName = $"PLAYER {_hostPlayers.Count + 1}",
+                CreatureId = freeCreatureId,
+                IsReady = true,
+                IsHost = false,
+                IsBot = true
+            });
+        }
+
+        private void TryRemoveHostBot()
+        {
+            int lastBotIndex = _hostPlayers.FindLastIndex(player => player.IsBot);
+            if (lastBotIndex < 0)
+            {
+                return;
+            }
+
+            _hostPlayers.RemoveAt(lastBotIndex);
+            ReindexHostPlayers();
+        }
+
         private static OnlineLobbyPlayerData ClonePlayer(OnlineLobbyPlayerData player)
         {
             return new OnlineLobbyPlayerData
@@ -782,7 +871,8 @@ namespace Ropoly.Multiplayer
                 DisplayName = player.DisplayName,
                 CreatureId = player.CreatureId,
                 IsReady = player.IsReady,
-                IsHost = player.IsHost
+                IsHost = player.IsHost,
+                IsBot = player.IsBot
             };
         }
 
@@ -810,7 +900,7 @@ namespace Ropoly.Multiplayer
             }
             string localClientId = _networkManager.LocalClientId.ToString();
             OnlineLobbyPlayerData localPlayer = _lobbyState.Players?.FirstOrDefault(
-                player => player.ClientId == localClientId);
+                player => !player.IsBot && player.ClientId == localClientId);
             LocalSeatIndex = localPlayer?.SeatIndex ?? -1;
             LobbyStateChanged?.Invoke(_lobbyState);
         }
