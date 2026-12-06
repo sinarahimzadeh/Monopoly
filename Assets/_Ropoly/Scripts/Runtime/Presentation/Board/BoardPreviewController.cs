@@ -478,6 +478,47 @@ namespace Ropoly.Presentation.Board
         }
 
         /// <summary>
+        /// Returns the country flag sprite for city tiles, or the board icon sprite for airports and utilities.
+        /// </summary>
+        public Sprite GetTileBadgeSprite(int tileIndex)
+        {
+            if (_boardDefinition == null ||
+                _boardDefinition.Spaces == null ||
+                tileIndex < 0 ||
+                tileIndex >= _boardDefinition.Spaces.Count)
+            {
+                return null;
+            }
+
+            BoardTileDefinition tileDef = _boardDefinition.Spaces[tileIndex];
+            if (tileDef == null)
+            {
+                return null;
+            }
+
+            if (tileDef is CityDefinition cityDef && _boardDefinition.Countries != null)
+            {
+                foreach (CountryDefinition country in _boardDefinition.Countries)
+                {
+                    if (country == null || country.Cities == null)
+                    {
+                        continue;
+                    }
+
+                    for (int i = 0; i < country.Cities.Count; i++)
+                    {
+                        if (country.Cities[i] == cityDef)
+                        {
+                            return country.Flag;
+                        }
+                    }
+                }
+            }
+
+            return ResolveTileIcon(tileDef.Kind, tileDef.ContentId);
+        }
+
+        /// <summary>
         /// Applies a new visual theme/color configuration live, preserving all owned tiles,
         /// upgrade structures, and current center status text.
         /// </summary>
@@ -3005,8 +3046,10 @@ namespace Ropoly.Presentation.Board
                     return "PARIS\nAIRPORT";
                 case "HEATHROW AIRPORT":
                     return "LONDON\nAIRPORT";
+                case "MUMBAI AIRPORT":
+                case "JFK INTERNATIONAL AIRPORT":
                 case "JFK AIRPORT":
-                    return "JFK\nAIRPORT";
+                    return "MUMBAI\nAIRPORT";
             }
 
             if (upper.Length <= 11)

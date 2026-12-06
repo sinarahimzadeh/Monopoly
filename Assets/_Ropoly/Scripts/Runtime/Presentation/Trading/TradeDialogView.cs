@@ -646,6 +646,36 @@ namespace Ropoly.Presentation.Trading
 
                 Button btn = CreateButton($"Prop_{tileIndex}", container, label,
                     new Vector2(0f, y), new Vector2(376f, 32f), btnColor, 12.5f, out TMP_Text text);
+
+                Sprite badgeSprite = _boardPreview != null ? _boardPreview.GetTileBadgeSprite(tileIndex) : null;
+                if (badgeSprite != null)
+                {
+                    GameObject badgeFrame = CreatePanel($"FlagFrame_{tileIndex}", btn.transform, new Color(0.05f, 0.03f, 0.10f, 0.92f));
+                    RectTransform frameRect = badgeFrame.GetComponent<RectTransform>();
+                    frameRect.anchoredPosition = new Vector2(-162f, 0f);
+                    frameRect.sizeDelta = new Vector2(30f, 20f);
+                    badgeFrame.GetComponent<Image>().raycastTarget = false;
+
+                    GameObject badgeObj = new GameObject($"Flag_{tileIndex}", typeof(RectTransform), typeof(CanvasRenderer), typeof(Image));
+                    badgeObj.transform.SetParent(badgeFrame.transform, false);
+                    RectTransform badgeRect = badgeObj.GetComponent<RectTransform>();
+                    badgeRect.anchorMin = Vector2.zero;
+                    badgeRect.anchorMax = Vector2.one;
+                    badgeRect.offsetMin = new Vector2(1.5f, 1.5f);
+                    badgeRect.offsetMax = new Vector2(-1.5f, -1.5f);
+                    Image badgeImg = badgeObj.GetComponent<Image>();
+                    badgeImg.sprite = badgeSprite;
+                    badgeImg.preserveAspect = true;
+                    badgeImg.raycastTarget = false;
+
+                    if (text.transform is RectTransform textRect)
+                    {
+                        textRect.anchoredPosition = new Vector2(18f, 0f);
+                        textRect.sizeDelta = new Vector2(316f, 30f);
+                    }
+                    text.alignment = TextAlignmentOptions.MidlineLeft;
+                }
+
                 if (isSelected)
                 {
                     text.color = MintColor;

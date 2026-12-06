@@ -164,27 +164,27 @@ namespace Ropoly.Presentation.Players
                     _shadowRestScale.z);
             }
 
-            // Active turn radial aura + luminous rim glow on the tile floor
+            // Active turn radial aura + luminous rim glow on the tile floor (kept subtle/transparent)
             bool showRing = _isTurnActive && !_isEliminated;
             SetTurnGlowVisible(showRing);
             if (showRing)
             {
-                float pulse = 0.5f + (0.5f * Mathf.Sin(Time.time * 3.4f));
+                float pulse = 0.5f + (0.5f * Mathf.Sin(Time.time * 3.0f));
                 if (_turnAuraTransform != null && _turnAuraRenderer != null)
                 {
-                    float auraScale = Mathf.Lerp(0.96f, 1.13f, pulse);
+                    float auraScale = Mathf.Lerp(0.84f, 0.96f, pulse);
                     _turnAuraTransform.localScale = _turnAuraRestScale * auraScale;
-                    Color auraColor = Color.Lerp(_bodyTint, Color.white, 0.28f);
-                    auraColor.a = Mathf.Lerp(0.44f, 0.74f, pulse);
+                    Color auraColor = Color.Lerp(_bodyTint, Color.white, 0.16f);
+                    auraColor.a = Mathf.Lerp(0.12f, 0.22f, pulse);
                     _turnAuraRenderer.color = auraColor;
                 }
 
                 if (_turnRingTransform != null && _turnRingRenderer != null)
                 {
-                    float ringScale = Mathf.Lerp(0.97f, 1.07f, pulse);
+                    float ringScale = Mathf.Lerp(0.90f, 0.98f, pulse);
                     _turnRingTransform.localScale = _turnRingRestScale * ringScale;
-                    Color ringColor = Color.Lerp(_bodyTint, Color.white, 0.62f);
-                    ringColor.a = Mathf.Lerp(0.78f, 1.0f, pulse);
+                    Color ringColor = Color.Lerp(_bodyTint, Color.white, 0.28f);
+                    ringColor.a = Mathf.Lerp(0.22f, 0.36f, pulse);
                     _turnRingRenderer.color = ringColor;
                 }
             }

@@ -164,7 +164,7 @@ namespace Ropoly.Editor
             AirportDefinition jfkAirport = CreateAirport(
                 "JfkInternationalAirport",
                 "airport-jfk",
-                "JFK International Airport");
+                "Mumbai Airport");
             AirportDefinition heathrowAirport = CreateAirport(
                 "HeathrowAirport",
                 "airport-heathrow",
@@ -260,7 +260,7 @@ namespace Ropoly.Editor
                 waterService,
                 beijing,
                 shenzhen,
-                heathrowAirport,
+                beijingCapitalAirport,
                 shanghai,
                 kyoto,
                 worldEvent,
@@ -281,7 +281,7 @@ namespace Ropoly.Editor
                 manchester,
                 localOpportunity,
                 london,
-                beijingCapitalAirport,
+                heathrowAirport,
                 losAngeles,
                 sanFrancisco,
                 premiumFee,

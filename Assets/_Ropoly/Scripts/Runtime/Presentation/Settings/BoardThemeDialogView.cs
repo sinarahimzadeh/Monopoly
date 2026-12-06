@@ -11,7 +11,7 @@ namespace Ropoly.Presentation.Settings
     [DisallowMultipleComponent]
     public sealed class BoardThemeDialogView : MonoBehaviour
     {
-        private static readonly Color BackdropColor = new(0.032f, 0.018f, 0.075f, 0.14f);
+        private static readonly Color BackdropColor = new(0.032f, 0.018f, 0.075f, 0.28f);
 
         private TMP_FontAsset _font;
         private BoardPreviewController _boardPreview;
@@ -142,15 +142,16 @@ namespace Ropoly.Presentation.Settings
             backdropButton.onClick.AddListener(Hide);
 
             _shell = CreatePanel("BoardThemeShell", _overlay.transform, RopolyUiTheme.PanelBackground);
-            SetRect(_shell.GetComponent<RectTransform>(), new Vector2(1f, 0.5f),
-                new Vector2(-288f, -12f), new Vector2(540f, 590f));
+            // Anchor to the left edge so both the live board and right-side Players panel remain unobstructed.
+            SetRect(_shell.GetComponent<RectTransform>(), new Vector2(0f, 0.5f),
+                new Vector2(242f, -12f), new Vector2(448f, 590f));
             RopolyUiTheme.ApplyPanel(_shell.GetComponent<Image>(), RopolyUiTheme.PanelBackground, addShadow: true);
 
             // Header
-            CreateText("Title", _shell.transform, "BOARD THEME & STYLE", 20f, FontStyles.Bold,
-                TextAlignmentOptions.Center, new Vector2(0f, 254f), new Vector2(480f, 32f), Color.white);
-            CreateText("Subtitle", _shell.transform, "CHANGES APPLY LIVE TO THE BOARD", 11.5f, FontStyles.Bold,
-                TextAlignmentOptions.Center, new Vector2(0f, 228f), new Vector2(480f, 22f), RopolyUiTheme.MintAccent);
+            CreateText("Title", _shell.transform, "BOARD THEME & STYLE", 19f, FontStyles.Bold,
+                TextAlignmentOptions.Center, new Vector2(0f, 254f), new Vector2(416f, 32f), Color.white);
+            CreateText("Subtitle", _shell.transform, "CHANGES APPLY LIVE TO THE BOARD", 11f, FontStyles.Bold,
+                TextAlignmentOptions.Center, new Vector2(0f, 228f), new Vector2(416f, 22f), RopolyUiTheme.MintAccent);
 
             BuildPresetsSection();
             BuildCardToneSection();
@@ -161,13 +162,13 @@ namespace Ropoly.Presentation.Settings
 
         private void BuildPresetsSection()
         {
-            CreateText("PresetsHeader", _shell.transform, "PRESET THEMES", 12.5f, FontStyles.Bold,
-                TextAlignmentOptions.Left, new Vector2(-148f, 192f), new Vector2(200f, 22f), Color.white);
+            CreateText("PresetsHeader", _shell.transform, "PRESET THEMES", 12f, FontStyles.Bold,
+                TextAlignmentOptions.Left, new Vector2(-106f, 192f), new Vector2(200f, 22f), Color.white);
 
             BoardVisualPreset[] presets = BoardVisualThemeCatalog.Presets;
-            const float cardWidth = 158f;
-            const float cardHeight = 68f;
-            const float horizontalSpacing = 166f;
+            const float cardWidth = 132f;
+            const float cardHeight = 66f;
+            const float horizontalSpacing = 140f;
 
             for (int i = 0; i < presets.Length; i++)
             {
@@ -190,19 +191,19 @@ namespace Ropoly.Presentation.Settings
 
                 // 3-color palette swatch strip on the left
                 CreateSwatchChip($"RimSwatch_{preset.Id}", cardObj.transform, preset.BoardRimColor,
-                    new Vector2(-56f, 12f), new Vector2(16f, 16f));
+                    new Vector2(-46f, 12f), new Vector2(13f, 13f));
                 CreateSwatchChip($"FeltSwatch_{preset.Id}", cardObj.transform, preset.CenterFeltColor,
-                    new Vector2(-36f, 12f), new Vector2(16f, 16f));
+                    new Vector2(-30f, 12f), new Vector2(13f, 13f));
                 CreateSwatchChip($"TileSwatch_{preset.Id}", cardObj.transform, preset.TileColor,
-                    new Vector2(-46f, -11f), new Vector2(36f, 14f));
+                    new Vector2(-38f, -10f), new Vector2(29f, 12f));
 
                 TMP_Text nameLabel = CreateText($"Name_{preset.Id}", cardObj.transform, preset.DisplayName,
-                    11.5f, FontStyles.Bold, TextAlignmentOptions.Left,
-                    new Vector2(24f, 12f), new Vector2(102f, 22f), Color.white);
+                    10.5f, FontStyles.Bold, TextAlignmentOptions.Left,
+                    new Vector2(21f, 12f), new Vector2(82f, 22f), Color.white);
 
                 CreateText($"Sub_{preset.Id}", cardObj.transform, preset.Subtitle,
-                    9.5f, FontStyles.Normal, TextAlignmentOptions.Left,
-                    new Vector2(24f, -11f), new Vector2(102f, 24f), RopolyUiTheme.MutedTextColor);
+                    8.5f, FontStyles.Normal, TextAlignmentOptions.Left,
+                    new Vector2(21f, -10f), new Vector2(82f, 24f), RopolyUiTheme.MutedTextColor);
 
                 string capturedId = preset.Id;
                 btn.onClick.AddListener(() => SelectPreset(capturedId));
@@ -213,8 +214,8 @@ namespace Ropoly.Presentation.Settings
 
         private void BuildCardToneSection()
         {
-            CreateText("ToneHeader", _shell.transform, "TILE CARD SURFACE", 12.5f, FontStyles.Bold,
-                TextAlignmentOptions.Left, new Vector2(-148f, 2f), new Vector2(200f, 22f), Color.white);
+            CreateText("ToneHeader", _shell.transform, "TILE CARD SURFACE", 12f, FontStyles.Bold,
+                TextAlignmentOptions.Left, new Vector2(-106f, 2f), new Vector2(200f, 22f), Color.white);
 
             (BoardCardTone Tone, string Label)[] options =
             {
@@ -224,8 +225,8 @@ namespace Ropoly.Presentation.Settings
                 (BoardCardTone.MidnightDark, "DARK"),
             };
 
-            const float pillWidth = 118f;
-            const float spacing = 124f;
+            const float pillWidth = 98f;
+            const float spacing = 104f;
             float centerOffset = (options.Length - 1) * 0.5f;
 
             for (int i = 0; i < options.Length; i++)
@@ -234,8 +235,8 @@ namespace Ropoly.Presentation.Settings
                 float posX = (i - centerOffset) * spacing;
 
                 Button btn = CreateButton($"Tone_{tone}", _shell.transform, label,
-                    new Vector2(posX, -32f), new Vector2(pillWidth, 36f),
-                    RopolyUiTheme.SecondaryActionColor, 11f, out TMP_Text lbl);
+                    new Vector2(posX, -32f), new Vector2(pillWidth, 34f),
+                    RopolyUiTheme.SecondaryActionColor, 10.5f, out TMP_Text lbl);
 
                 BoardCardTone capturedTone = tone;
                 btn.onClick.AddListener(() => SelectCardTone(capturedTone));
@@ -246,17 +247,17 @@ namespace Ropoly.Presentation.Settings
 
         private void BuildFeltSection()
         {
-            CreateText("FeltHeader", _shell.transform, "CENTER FELT COLOR", 12.5f, FontStyles.Bold,
-                TextAlignmentOptions.Left, new Vector2(-148f, -74f), new Vector2(200f, 22f), Color.white);
+            CreateText("FeltHeader", _shell.transform, "CENTER FELT COLOR", 12f, FontStyles.Bold,
+                TextAlignmentOptions.Left, new Vector2(-106f, -74f), new Vector2(200f, 22f), Color.white);
 
             (string Name, Color Color)[] swatches = BoardVisualThemeCatalog.FeltSwatches;
-            const float startX = -210f;
-            const float stepX = 70f;
+            const float startX = -170f;
+            const float stepX = 68f;
             const float posY = -108f;
 
             Button autoBtn = CreateButton("Felt_Auto", _shell.transform, "AUTO",
-                new Vector2(startX, posY), new Vector2(64f, 36f),
-                RopolyUiTheme.SecondaryActionColor, 11f, out TMP_Text autoLbl);
+                new Vector2(startX, posY), new Vector2(62f, 34f),
+                RopolyUiTheme.SecondaryActionColor, 10.5f, out TMP_Text autoLbl);
             autoBtn.onClick.AddListener(() => SelectFeltIndex(-1));
             _feltButtons.Add((-1, autoBtn, autoBtn.GetComponent<Image>(), autoLbl));
 
@@ -266,8 +267,8 @@ namespace Ropoly.Presentation.Settings
                 float posX = startX + ((i + 1) * stepX);
 
                 Button swatchBtn = CreateButton($"Felt_{name}", _shell.transform, name.ToUpperInvariant(),
-                    new Vector2(posX, posY), new Vector2(64f, 36f),
-                    color, 9.5f, out TMP_Text swatchLbl);
+                    new Vector2(posX, posY), new Vector2(62f, 34f),
+                    color, 9f, out TMP_Text swatchLbl);
 
                 int capturedIdx = i;
                 swatchBtn.onClick.AddListener(() => SelectFeltIndex(capturedIdx));
@@ -279,7 +280,7 @@ namespace Ropoly.Presentation.Settings
         {
             CreateToggleCard(
                 "WorldMapToggle",
-                new Vector2(-126f, -172f),
+                new Vector2(-104f, -172f),
                 "WORLD MAP",
                 "CENTER WATERMARK",
                 ToggleWorldMap,
@@ -289,7 +290,7 @@ namespace Ropoly.Presentation.Settings
 
             CreateToggleCard(
                 "EffectsToggle",
-                new Vector2(126f, -172f),
+                new Vector2(104f, -172f),
                 "BOARD EFFECTS",
                 "POPUPS & BOUNCE",
                 ToggleBoardEffects,
@@ -309,17 +310,17 @@ namespace Ropoly.Presentation.Settings
             out TMP_Text stateLabel)
         {
             GameObject card = CreatePanel(name, _shell.transform, RopolyUiTheme.CardBackground);
-            SetRect(card.GetComponent<RectTransform>(), new Vector2(0.5f, 0.5f), position, new Vector2(242f, 56f));
+            SetRect(card.GetComponent<RectTransform>(), new Vector2(0.5f, 0.5f), position, new Vector2(200f, 56f));
             RopolyUiTheme.ApplyCard(card.GetComponent<Image>(), RopolyUiTheme.CardBackground);
 
-            CreateText("Label", card.transform, title, 11.5f, FontStyles.Bold,
-                TextAlignmentOptions.Left, new Vector2(-36f, 10f), new Vector2(146f, 22f), Color.white);
-            CreateText("Sub", card.transform, subtitle, 9.5f, FontStyles.Normal,
-                TextAlignmentOptions.Left, new Vector2(-36f, -11f), new Vector2(146f, 18f), RopolyUiTheme.MutedTextColor);
+            CreateText("Label", card.transform, title, 10.5f, FontStyles.Bold,
+                TextAlignmentOptions.Left, new Vector2(-28f, 10f), new Vector2(126f, 22f), Color.white);
+            CreateText("Sub", card.transform, subtitle, 8.5f, FontStyles.Normal,
+                TextAlignmentOptions.Left, new Vector2(-28f, -11f), new Vector2(126f, 18f), RopolyUiTheme.MutedTextColor);
 
             toggleButton = CreateButton("ToggleBtn", card.transform, "ON",
-                new Vector2(78f, 0f), new Vector2(64f, 34f),
-                RopolyUiTheme.PositiveActionColor, 11.5f, out stateLabel);
+                new Vector2(64f, 0f), new Vector2(56f, 32f),
+                RopolyUiTheme.PositiveActionColor, 11f, out stateLabel);
             buttonImage = toggleButton.GetComponent<Image>();
             toggleButton.onClick.AddListener(onClick);
         }
@@ -327,13 +328,13 @@ namespace Ropoly.Presentation.Settings
         private void BuildFooterButtons()
         {
             Button resetBtn = CreateButton("ResetDefaultsButton", _shell.transform, "RESET DEFAULTS",
-                new Vector2(-106f, -244f), new Vector2(188f, 44f),
-                RopolyUiTheme.SecondaryActionColor, 12.5f, out _);
+                new Vector2(-98f, -244f), new Vector2(178f, 42f),
+                RopolyUiTheme.SecondaryActionColor, 12f, out _);
             resetBtn.onClick.AddListener(ResetToDefaults);
 
             Button doneBtn = CreateButton("DoneButton", _shell.transform, "DONE",
-                new Vector2(106f, -244f), new Vector2(188f, 44f),
-                RopolyUiTheme.PositiveActionColor, 13.5f, out _);
+                new Vector2(98f, -244f), new Vector2(178f, 42f),
+                RopolyUiTheme.PositiveActionColor, 13f, out _);
             doneBtn.onClick.AddListener(Hide);
         }
 

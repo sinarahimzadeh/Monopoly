@@ -630,14 +630,6 @@ namespace Ropoly.Presentation.Dice
             string statusMessage = GameDialogCatalog.Format(
                 GameDialogKeys.SkippedProperty,
                 ("property", displayName.ToUpperInvariant()));
-            if (_lobby.Session.ActiveAuction == null && offer != null)
-            {
-                string playerName = _lobby.Session.State.Players[offer.PlayerIndex].DisplayName;
-                _boardPreview.AddRoundReport(GameDialogCatalog.Format(
-                    GameDialogKeys.ReportSkippedProperty,
-                    ("player", playerName),
-                    ("property", displayName)));
-            }
 
             FinishPropertyDecision(statusMessage);
             return true;
@@ -689,7 +681,7 @@ namespace Ropoly.Presentation.Dice
 
             _pendingUpgradeTileIndex = -1;
             SetDecisionMode(false);
-            _primaryButtonLabel.text = "NEXT PLAYER";
+            _primaryButtonLabel.text = "END ROUND";
             _primaryButton.interactable = true;
             _boardPreview.SetStatusText(GameDialogCatalog.Get(GameDialogKeys.UpgradeComplete));
             EnforceBotButtonLock();
@@ -1003,7 +995,7 @@ namespace Ropoly.Presentation.Dice
                     GameDialogKeys.DetentionRemains,
                     ("player", currentPlayer.DisplayName),
                     ("turn", currentPlayer.DetentionTurns)));
-                _primaryButtonLabel.text = "NEXT PLAYER";
+                _primaryButtonLabel.text = "END ROUND";
                 _primaryButton.interactable = true;
                 SetDecisionMode(false);
                 _lobby.RefreshMatchHud();
@@ -1059,7 +1051,7 @@ namespace Ropoly.Presentation.Dice
             _movementRoutine = null;
             _lobby.RefreshMatchHud();
             _resultLabel.text = "IN DETENTION";
-            _primaryButtonLabel.text = "NEXT PLAYER";
+            _primaryButtonLabel.text = "END ROUND";
             _primaryButton.interactable = true;
             SetDecisionMode(false);
         }
@@ -1260,7 +1252,6 @@ namespace Ropoly.Presentation.Dice
                     ("player", player.DisplayName),
                     ("card", card.Title),
                     ("description", card.Description)));
-                SpawnCardFloatingToast(initialTile, card);
             }
             else if (player.IsInDetention)
             {
@@ -1540,7 +1531,7 @@ namespace Ropoly.Presentation.Dice
             }
 
             _resultLabel.text = $"LANDED ON {tileName.ToUpperInvariant()}";
-            _primaryButtonLabel.text = "NEXT PLAYER";
+            _primaryButtonLabel.text = "END ROUND";
             _primaryButton.interactable = true;
             SetDecisionMode(false);
 
@@ -1563,7 +1554,7 @@ namespace Ropoly.Presentation.Dice
                     _resultLabel.text = $"{tileName.ToUpperInvariant()}  •  {buildingInfo}";
                     _primaryButtonLabel.text = $"UPGRADE ${property.UpgradeCost:N0}";
                     _primaryButton.interactable = true;
-                    _secondaryButtonLabel.text = "NEXT PLAYER";
+                    _secondaryButtonLabel.text = "END ROUND";
                     _secondaryButton.interactable = true;
                     SetDecisionMode(true);
                     _boardPreview.SetStatusText(GameDialogCatalog.Format(
@@ -1605,7 +1596,6 @@ namespace Ropoly.Presentation.Dice
                         ("player", player.DisplayName),
                         ("card", drawn.Title),
                         ("description", drawn.Description)));
-                    SpawnCardFloatingToast(player.BoardPosition, drawn);
                 }
             }
             else if (_lobby.Session.State.Turn.VacationRewardAwarded > 0)
@@ -1645,45 +1635,6 @@ namespace Ropoly.Presentation.Dice
             }
 
             EnforceBotButtonLock();
-        }
-
-        private void SpawnCardFloatingToast(int tileIndex, CardSnapshot card)
-        {
-            if (card == null)
-            {
-                return;
-            }
-
-            string toastText = string.IsNullOrWhiteSpace(card.Description)
-                ? card.Title.ToUpperInvariant()
-                : $"{card.Title.ToUpperInvariant()}\n{card.Description}";
-
-            bool isPenalty = (card.EffectKind == CardEffectKind.CashBank && card.Amount < 0) ||
-                             card.EffectKind == CardEffectKind.CashToEachPlayer ||
-                             card.EffectKind == CardEffectKind.PropertyRepair ||
-                             card.EffectKind == CardEffectKind.GoToDetention;
-            bool isReward = (card.EffectKind == CardEffectKind.CashBank && card.Amount > 0) ||
-                            card.EffectKind == CardEffectKind.CashFromEachPlayer;
-
-            Color toastColor;
-            if (isPenalty)
-            {
-                toastColor = new Color(1f, 0.50f, 0.44f, 1f);
-            }
-            else if (isReward)
-            {
-                toastColor = new Color(0.32f, 0.96f, 0.64f, 1f);
-            }
-            else if (card.EffectKind == CardEffectKind.DetentionWaiver)
-            {
-                toastColor = new Color(0.42f, 0.88f, 1f, 1f);
-            }
-            else
-            {
-                toastColor = new Color(1f, 0.84f, 0.30f, 1f);
-            }
-
-            _boardPreview.SpawnFloatingFeedback(tileIndex, toastText, toastColor);
         }
 
         private void UpgradePendingProperty()
@@ -1732,7 +1683,7 @@ namespace Ropoly.Presentation.Dice
             _resultLabel.text = isPlayerOwner
                 ? $"PAID ${payment.Amount:N0} RENT"
                 : $"PAID ${payment.Amount:N0} FEE";
-            _primaryButtonLabel.text = _lobby.Session.State.Turn.CanRollAgain ? "ROLL AGAIN" : "NEXT PLAYER";
+            _primaryButtonLabel.text = _lobby.Session.State.Turn.CanRollAgain ? "ROLL AGAIN" : "END ROUND";
             _primaryButton.interactable = true;
             _boardPreview.SetStatusText(GameDialogCatalog.Format(
                 GameDialogKeys.RentPaid,
@@ -1772,7 +1723,7 @@ namespace Ropoly.Presentation.Dice
             _debtResolutionView?.Hide();
             SetDecisionMode(false);
             _resultLabel.text = message;
-            _primaryButtonLabel.text = "NEXT PLAYER";
+            _primaryButtonLabel.text = "END ROUND";
             _primaryButton.interactable = true;
             _boardPreview.SetStatusText(message);
             EnforceBotButtonLock();

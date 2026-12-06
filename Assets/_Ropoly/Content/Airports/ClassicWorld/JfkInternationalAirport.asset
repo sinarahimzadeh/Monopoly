@@ -13,7 +13,7 @@ MonoBehaviour:
   m_Name: JfkInternationalAirport
   m_EditorClassIdentifier: Ropoly.Infrastructure::Ropoly.Infrastructure.Content.Board.AirportDefinition
   _contentId: airport-jfk
-  _displayName: JFK International Airport
+  _displayName: Mumbai Airport
   _artwork: {fileID: 0}
   _purchasePrice: 200
   _mortgageValue: 100
