@@ -824,7 +824,7 @@ namespace Ropoly.Presentation.Lobby
 
             if (showLog)
             {
-                ScrollHudLogToBottom();
+                ScrollHudLogToTop();
             }
         }
 
@@ -846,11 +846,11 @@ namespace Ropoly.Presentation.Lobby
 
             if (_showingLogTab)
             {
-                ScrollHudLogToBottom();
+                ScrollHudLogToTop();
             }
         }
 
-        private void ScrollHudLogToBottom()
+        private void ScrollHudLogToTop()
         {
             if (_hudLogContentRect == null || _hudLogScrollRect == null)
             {
@@ -859,7 +859,7 @@ namespace Ropoly.Presentation.Lobby
 
             Canvas.ForceUpdateCanvases();
             LayoutRebuilder.ForceRebuildLayoutImmediate(_hudLogContentRect);
-            _hudLogScrollRect.verticalNormalizedPosition = 0f;
+            _hudLogScrollRect.verticalNormalizedPosition = 1f;
         }
 
         private static void HidePrototypeObject(Transform parent, string childName)

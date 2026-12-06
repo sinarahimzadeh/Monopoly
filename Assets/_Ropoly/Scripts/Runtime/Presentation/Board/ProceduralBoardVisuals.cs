@@ -460,7 +460,7 @@ namespace Ropoly.Presentation.Board
     }
 
     /// <summary>
-    /// Lightweight world-space floating feedback text (e.g. "+$200", "BOUGHT!").
+    /// Lightweight world-space floating feedback text (e.g. "+$200", "-$140  OWNED", card summaries).
     /// </summary>
     public sealed class BoardFloatingPopup : MonoBehaviour
     {
@@ -468,7 +468,7 @@ namespace Ropoly.Presentation.Board
         private Vector3 _startPosition;
         private Color _baseColor;
         private float _elapsed;
-        private float _duration = 1.15f;
+        private float _duration = 1.25f;
 
         public static void Spawn(Vector3 position, string message, Color color, TMP_FontAsset font)
         {
@@ -487,18 +487,20 @@ namespace Ropoly.Presentation.Board
         {
             _startPosition = startPos;
             _baseColor = color;
+            bool isDetailed = message.Contains("\n") || message.Length > 15;
+            _duration = isDetailed ? 1.95f : 1.28f;
 
             _label = GetComponent<TextMeshPro>();
             _label.font = font;
             _label.text = message;
-            _label.fontSize = 0.65f;
+            _label.fontSize = isDetailed ? 0.50f : 0.64f;
             _label.fontStyle = FontStyles.Bold;
             _label.alignment = TextAlignmentOptions.Center;
             _label.color = color;
-            _label.textWrappingMode = TextWrappingModes.NoWrap;
+            _label.textWrappingMode = isDetailed ? TextWrappingModes.Normal : TextWrappingModes.NoWrap;
             _label.isOrthographic = true;
             _label.sortingOrder = 50;
-            _label.rectTransform.sizeDelta = new Vector2(4.2f, 1.0f);
+            _label.rectTransform.sizeDelta = isDetailed ? new Vector2(6.6f, 2.8f) : new Vector2(4.8f, 1.1f);
 
             Camera cam = Camera.main;
             if (cam != null)

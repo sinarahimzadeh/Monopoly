@@ -50,9 +50,24 @@ namespace Ropoly.Presentation.Localization
 
         public string FormatReport()
         {
-            return _entries.Count == 0
-                ? string.Empty
-                : string.Join("\n", _entries);
+            if (_entries.Count == 0)
+            {
+                return string.Empty;
+            }
+
+            // Show newest events at the top so the most recent turn action is immediately readable.
+            System.Text.StringBuilder sb = new System.Text.StringBuilder();
+            for (int i = _entries.Count - 1; i >= 0; i--)
+            {
+                if (sb.Length > 0)
+                {
+                    sb.Append('\n');
+                }
+
+                sb.Append(_entries[i]);
+            }
+
+            return sb.ToString();
         }
     }
 }

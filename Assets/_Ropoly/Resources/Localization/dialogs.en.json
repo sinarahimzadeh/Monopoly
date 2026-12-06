@@ -72,7 +72,7 @@
     { "key": "report.paid_fee", "text": "• {player} paid ${amount} {property}" },
     { "key": "report.auction_won", "text": "• {winner} won {property} at auction (${amount})" },
     { "key": "report.auction_unowned", "text": "• {property} stayed unowned after auction" },
-    { "key": "report.card_drawn", "text": "• {player} drew {card}" },
+    { "key": "report.card_drawn", "text": "• {player} drew {card}: {description}" },
     { "key": "report.vacation_bonus", "text": "• {player} collected ${amount} vacation bonus" },
     { "key": "report.passed_start", "text": "• {player} passed Start (+${amount})" },
     { "key": "report.sent_to_detention", "text": "• {player} was sent to Detention" },

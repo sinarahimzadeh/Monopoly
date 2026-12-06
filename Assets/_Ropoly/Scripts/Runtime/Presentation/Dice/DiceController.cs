@@ -777,10 +777,14 @@ namespace Ropoly.Presentation.Dice
 
             _pendingOffer = null;
             var creature = _lobby.GetPlayerCreature(offer.PlayerIndex);
+            Color popupColor = new Color(0.28f, 0.94f, 0.68f, 1f);
             if (creature != null)
             {
                 _boardPreview.SetTileOwnerColor(offer.TileIndex, creature.BodyColor);
+                popupColor = Color.Lerp(creature.BodyColor, Color.white, 0.24f);
             }
+
+            _boardPreview.SpawnFloatingFeedback(offer.TileIndex, $"-${offer.PurchasePrice:N0}  OWNED", popupColor);
 
             _lobby.RefreshMatchHud();
             string buyerName = _lobby.Session.State.Players[offer.PlayerIndex].DisplayName;
@@ -891,6 +895,15 @@ namespace Ropoly.Presentation.Dice
             if (auction.WinnerPlayerIndex >= 0 &&
                 auction.WinnerPlayerIndex < _lobby.Session.State.Players.Count)
             {
+                var winnerCreature = _lobby.GetPlayerCreature(auction.WinnerPlayerIndex);
+                Color popupColor = new Color(0.28f, 0.94f, 0.68f, 1f);
+                if (winnerCreature != null)
+                {
+                    _boardPreview.SetTileOwnerColor(auction.TileIndex, winnerCreature.BodyColor);
+                    popupColor = Color.Lerp(winnerCreature.BodyColor, Color.white, 0.24f);
+                }
+
+                _boardPreview.SpawnFloatingFeedback(auction.TileIndex, $"-${auction.WinningBid:N0}  WON", popupColor);
                 string winnerName = _lobby.Session.State.Players[auction.WinnerPlayerIndex].DisplayName;
                 _boardPreview.AddRoundReport(GameDialogCatalog.Format(
                     GameDialogKeys.ReportAuctionWon,
@@ -1206,15 +1219,18 @@ namespace Ropoly.Presentation.Dice
             _lobby.RefreshMatchHud();
             PlayerState player = _lobby.Session.State.Players[movement.PlayerIndex];
             int currentTile = player.BoardPosition;
-            _boardPreview.SetPlayerTile(movement.PlayerIndex, currentTile);
-            _lobby.RefreshRestingTokenPositions();
             int initialDestination = movement.DestinationIndex;
             if (currentTile != initialDestination)
             {
+                // Anchor visually on the drawn-card tile before walking smoothly to currentTile.
+                _boardPreview.SetPlayerTile(movement.PlayerIndex, initialDestination);
+                _lobby.RefreshRestingTokenPositions();
                 _movementRoutine = StartCoroutine(AnimateRelocation(movement, initialDestination, currentTile));
                 return;
             }
 
+            _boardPreview.SetPlayerTile(movement.PlayerIndex, currentTile);
+            _lobby.RefreshRestingTokenPositions();
             PresentLandingOutcome(movement.PlayerIndex, currentTile, movement.PassedStart, movement.CashAward, wasRelocated: false);
         }
 
@@ -1242,7 +1258,9 @@ namespace Ropoly.Presentation.Dice
                 _boardPreview.AddRoundReport(GameDialogCatalog.Format(
                     GameDialogKeys.ReportCardDrawn,
                     ("player", player.DisplayName),
-                    ("card", card.Title)));
+                    ("card", card.Title),
+                    ("description", card.Description)));
+                SpawnCardFloatingToast(initialTile, card);
             }
             else if (player.IsInDetention)
             {
@@ -1255,7 +1273,7 @@ namespace Ropoly.Presentation.Dice
                     ("player", player.DisplayName)));
             }
 
-            yield return new WaitForSeconds(0.75f);
+            yield return new WaitForSeconds(card != null ? 0.95f : 0.70f);
 
             CreatureTokenView token = _lobby.GetToken(originalMovement.PlayerIndex);
             int tileCount = _boardPreview.TileCount;
@@ -1423,8 +1441,9 @@ namespace Ropoly.Presentation.Dice
                 if (pathValid && token != null)
                 {
                     _boardPreview.BounceTile(tileIndices[0], _movePushOffStrength);
-                    float stepPacing = Mathf.Max(0.04f, _moveStepDuration * 0.50f);
-                    float totalDuration = Mathf.Clamp(0.16f + (forwardSteps * stepPacing), _moveMinDuration, _moveMaxDuration);
+                    float stepPacing = Mathf.Max(0.055f, _moveStepDuration * 0.55f);
+                    float durationCap = forwardSteps > 14 ? Mathf.Max(_moveMaxDuration, 2.10f) : _moveMaxDuration;
+                    float totalDuration = Mathf.Clamp(0.20f + (forwardSteps * stepPacing), _moveMinDuration, durationCap);
                     float elapsed = 0f;
                     int lastBouncedStep = 0;
 
@@ -1584,7 +1603,9 @@ namespace Ropoly.Presentation.Dice
                     _boardPreview.AddRoundReport(GameDialogCatalog.Format(
                         GameDialogKeys.ReportCardDrawn,
                         ("player", player.DisplayName),
-                        ("card", drawn.Title)));
+                        ("card", drawn.Title),
+                        ("description", drawn.Description)));
+                    SpawnCardFloatingToast(player.BoardPosition, drawn);
                 }
             }
             else if (_lobby.Session.State.Turn.VacationRewardAwarded > 0)
@@ -1624,6 +1645,45 @@ namespace Ropoly.Presentation.Dice
             }
 
             EnforceBotButtonLock();
+        }
+
+        private void SpawnCardFloatingToast(int tileIndex, CardSnapshot card)
+        {
+            if (card == null)
+            {
+                return;
+            }
+
+            string toastText = string.IsNullOrWhiteSpace(card.Description)
+                ? card.Title.ToUpperInvariant()
+                : $"{card.Title.ToUpperInvariant()}\n{card.Description}";
+
+            bool isPenalty = (card.EffectKind == CardEffectKind.CashBank && card.Amount < 0) ||
+                             card.EffectKind == CardEffectKind.CashToEachPlayer ||
+                             card.EffectKind == CardEffectKind.PropertyRepair ||
+                             card.EffectKind == CardEffectKind.GoToDetention;
+            bool isReward = (card.EffectKind == CardEffectKind.CashBank && card.Amount > 0) ||
+                            card.EffectKind == CardEffectKind.CashFromEachPlayer;
+
+            Color toastColor;
+            if (isPenalty)
+            {
+                toastColor = new Color(1f, 0.50f, 0.44f, 1f);
+            }
+            else if (isReward)
+            {
+                toastColor = new Color(0.32f, 0.96f, 0.64f, 1f);
+            }
+            else if (card.EffectKind == CardEffectKind.DetentionWaiver)
+            {
+                toastColor = new Color(0.42f, 0.88f, 1f, 1f);
+            }
+            else
+            {
+                toastColor = new Color(1f, 0.84f, 0.30f, 1f);
+            }
+
+            _boardPreview.SpawnFloatingFeedback(tileIndex, toastText, toastColor);
         }
 
         private void UpgradePendingProperty()
@@ -2328,14 +2388,6 @@ namespace Ropoly.Presentation.Dice
 
             _lobby.Session.ApplyAuthoritativeAuctionCompleted(winnerSeat, winningBid);
             _lobby.RefreshMatchHud();
-            if (winnerSeat >= 0 && _lobby.Session.ActiveAuction != null)
-            {
-                var creature = _lobby.GetPlayerCreature(winnerSeat);
-                if (creature != null)
-                {
-                    _boardPreview.SetTileOwnerColor(_lobby.Session.ActiveAuction.TileIndex, creature.BodyColor);
-                }
-            }
             return true;
         }
 

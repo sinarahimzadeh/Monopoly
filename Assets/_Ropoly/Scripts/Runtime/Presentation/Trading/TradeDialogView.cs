@@ -4,10 +4,12 @@ using System.Linq;
 using Ropoly.Core.Board;
 using Ropoly.Core.Match;
 using Ropoly.Core.Trading;
+using Ropoly.Infrastructure.Content.Players;
 using Ropoly.Presentation.Board;
 using Ropoly.Presentation.Dice;
 using Ropoly.Presentation.Lobby;
 using Ropoly.Presentation.Localization;
+using Ropoly.Presentation.Players;
 using Ropoly.Presentation.UI;
 using TMPro;
 using UnityEngine;
@@ -50,6 +52,10 @@ namespace Ropoly.Presentation.Trading
 
         // UI references - Proposal
         private Transform _targetButtonsContainer;
+        private TMP_Text _offeredHeaderText;
+        private TMP_Text _requestedHeaderText;
+        private AvatarSlot _proposerAvatar;
+        private AvatarSlot _targetAvatar;
         private TMP_Text _offeredCashText;
         private TMP_Text _requestedCashText;
         private TMP_Text _offeredWaiversText;
@@ -61,6 +67,8 @@ namespace Ropoly.Presentation.Trading
 
         // UI references - Incoming
         private TMP_Text _incomingHeadingText;
+        private AvatarSlot _incomingProposerAvatar;
+        private AvatarSlot _incomingTargetAvatar;
         private TMP_Text _incomingOfferedSummary;
         private TMP_Text _incomingRequestedSummary;
         private Button _acceptButton;
@@ -276,8 +284,19 @@ namespace Ropoly.Presentation.Trading
             SetRect(col.GetComponent<RectTransform>(), new Vector2(0.5f, 0.5f),
                 new Vector2(xPos, -14f), new Vector2(436f, 452f));
 
-            CreateText($"{prefix}Title", col.transform, title, 20f, FontStyles.Bold,
-                TextAlignmentOptions.Center, new Vector2(0f, 196f), new Vector2(390f, 30f), titleColor);
+            AvatarSlot headerAvatar = CreateCreatureAvatar($"{prefix}Avatar", col.transform, new Vector2(-156f, 194f), 34f);
+            TMP_Text headerTitle = CreateText($"{prefix}Title", col.transform, title, 18.5f, FontStyles.Bold,
+                TextAlignmentOptions.Left, new Vector2(28f, 196f), new Vector2(320f, 30f), titleColor);
+            if (isOffered)
+            {
+                _proposerAvatar = headerAvatar;
+                _offeredHeaderText = headerTitle;
+            }
+            else
+            {
+                _targetAvatar = headerAvatar;
+                _requestedHeaderText = headerTitle;
+            }
 
             // Cash row
             CreateText($"{prefix}CashLabel", col.transform, "CASH:", 14f, FontStyles.Bold,
@@ -333,15 +352,17 @@ namespace Ropoly.Presentation.Trading
 
             GameObject offerBox = CreatePanel("TheyOfferBox", _incomingPanel.transform, CardColor);
             SetRect(offerBox.GetComponent<RectTransform>(), new Vector2(0.5f, 0.5f), new Vector2(-224f, 16f), new Vector2(412f, 430f));
-            CreateText("TheyOfferTitle", offerBox.transform, "THEY OFFER YOU:", 19f, FontStyles.Bold,
-                TextAlignmentOptions.Center, new Vector2(0f, 188f), new Vector2(360f, 30f), GreenColor);
+            _incomingProposerAvatar = CreateCreatureAvatar("TheyOfferAvatar", offerBox.transform, new Vector2(-152f, 188f), 32f);
+            CreateText("TheyOfferTitle", offerBox.transform, "THEY OFFER YOU:", 18f, FontStyles.Bold,
+                TextAlignmentOptions.Left, new Vector2(24f, 188f), new Vector2(300f, 30f), GreenColor);
             _incomingOfferedSummary = CreateText("TheyOfferSummary", offerBox.transform, "", 16f, FontStyles.Normal,
                 TextAlignmentOptions.TopLeft, new Vector2(0f, -20f), new Vector2(360f, 360f), Color.white);
 
             GameObject requestBox = CreatePanel("TheyWantBox", _incomingPanel.transform, CardColor);
             SetRect(requestBox.GetComponent<RectTransform>(), new Vector2(0.5f, 0.5f), new Vector2(224f, 16f), new Vector2(412f, 430f));
-            CreateText("TheyWantTitle", requestBox.transform, "THEY REQUEST FROM YOU:", 19f, FontStyles.Bold,
-                TextAlignmentOptions.Center, new Vector2(0f, 188f), new Vector2(360f, 30f), CoralColor);
+            _incomingTargetAvatar = CreateCreatureAvatar("TheyWantAvatar", requestBox.transform, new Vector2(-152f, 188f), 32f);
+            CreateText("TheyWantTitle", requestBox.transform, "THEY REQUEST FROM YOU:", 18f, FontStyles.Bold,
+                TextAlignmentOptions.Left, new Vector2(24f, 188f), new Vector2(300f, 30f), CoralColor);
             _incomingRequestedSummary = CreateText("TheyWantSummary", requestBox.transform, "", 16f, FontStyles.Normal,
                 TextAlignmentOptions.TopLeft, new Vector2(0f, -20f), new Vector2(360f, 360f), Color.white);
 
@@ -460,6 +481,8 @@ namespace Ropoly.Presentation.Trading
 
             string proposerName = _session.State.Players[offer.ProposerPlayerIndex].DisplayName;
             _incomingHeadingText.text = $"TRADE OFFER FROM {proposerName.ToUpperInvariant()}";
+            BindCreatureAvatar(_incomingProposerAvatar, offer.ProposerPlayerIndex);
+            BindCreatureAvatar(_incomingTargetAvatar, offer.TargetPlayerIndex);
             _incomingOfferedSummary.text = BuildAssetListString(offer.OfferedCash, offer.OfferedPropertyTileIndices, offer.OfferedWaivers);
             _incomingRequestedSummary.text = BuildAssetListString(offer.RequestedCash, offer.RequestedPropertyTileIndices, offer.RequestedWaivers);
         }
@@ -490,7 +513,7 @@ namespace Ropoly.Presentation.Trading
                 Destroy(child.gameObject);
             }
 
-            float buttonWidth = 156f;
+            float buttonWidth = 190f;
             float gap = 12f;
             int count = 0;
             for (int i = 0; i < _session.State.Players.Count; i++)
@@ -503,17 +526,26 @@ namespace Ropoly.Presentation.Trading
                 int seatIndex = i;
                 PlayerState player = _session.State.Players[i];
                 Color btnColor = (seatIndex == _targetSeat) ? MintColor : CardColor;
-                float x = (count * (buttonWidth + gap)) - 262f;
+                float x = (count * (buttonWidth + gap)) - 246f;
                 string displayName = player.IsBot
                     ? $"{player.DisplayName.ToUpperInvariant()} (BOT)"
                     : player.DisplayName.ToUpperInvariant();
 
                 Button btn = CreateButton($"TargetBtn_{seatIndex}", _targetButtonsContainer, displayName,
-                    new Vector2(x, 0f), new Vector2(buttonWidth, 34f), btnColor, 12.5f, out TMP_Text lbl);
+                    new Vector2(x, 0f), new Vector2(buttonWidth, 38f), btnColor, 12f, out TMP_Text lbl);
+                if (lbl.transform is RectTransform lblRect)
+                {
+                    lblRect.anchoredPosition = new Vector2(14f, 0f);
+                    lblRect.sizeDelta = new Vector2(132f, 34f);
+                }
+                lbl.alignment = TextAlignmentOptions.MidlineLeft;
                 if (seatIndex == _targetSeat)
                 {
                     lbl.color = Color.black;
                 }
+
+                AvatarSlot btnAvatar = CreateCreatureAvatar($"Avatar_{seatIndex}", btn.transform, new Vector2(-70f, -1f), 24f);
+                BindCreatureAvatar(btnAvatar, seatIndex);
 
                 btn.onClick.AddListener(() =>
                 {
@@ -537,6 +569,18 @@ namespace Ropoly.Presentation.Trading
 
             PlayerState proposer = _session.State.Players[_proposerSeat];
             PlayerState target = _session.State.Players[_targetSeat];
+
+            BindCreatureAvatar(_proposerAvatar, _proposerSeat);
+            BindCreatureAvatar(_targetAvatar, _targetSeat);
+            if (_offeredHeaderText != null)
+            {
+                _offeredHeaderText.text = $"YOU GIVE  •  {proposer.DisplayName.ToUpperInvariant()}";
+            }
+            if (_requestedHeaderText != null)
+            {
+                string botTag = target.IsBot ? " (BOT)" : string.Empty;
+                _requestedHeaderText.text = $"YOU RECEIVE  •  {target.DisplayName.ToUpperInvariant()}{botTag}";
+            }
 
             _offeredCash = Mathf.Clamp(_offeredCash, 0, proposer.Cash);
             _requestedCash = Mathf.Clamp(_requestedCash, 0, target.Cash);
@@ -890,6 +934,76 @@ namespace Ropoly.Presentation.Trading
                 TextAlignmentOptions.Center, Vector2.zero, size, Color.white);
             RopolyUiTheme.ApplyButton(button, buttonColor, usePill: size.y <= 38f);
             return button;
+        }
+
+        private sealed class AvatarSlot
+        {
+            public GameObject Root;
+            public Image Body;
+            public Image LeftEye;
+            public Image RightEye;
+            public CreatureUiAvatar Avatar;
+        }
+
+        private AvatarSlot CreateCreatureAvatar(string name, Transform parent, Vector2 position, float size)
+        {
+            var bodyObj = new GameObject(name, typeof(RectTransform), typeof(CanvasRenderer), typeof(Image));
+            bodyObj.transform.SetParent(parent, false);
+            RectTransform bodyRect = bodyObj.GetComponent<RectTransform>();
+            SetRect(bodyRect, new Vector2(0.5f, 0.5f), position, new Vector2(size, size));
+
+            Image bodyImg = bodyObj.GetComponent<Image>();
+            bodyImg.sprite = CreatureArtwork.BodySprite;
+            bodyImg.preserveAspect = true;
+            bodyImg.raycastTarget = false;
+
+            Image leftEye = CreateEyeImage("LeftEye", bodyObj.transform, new Vector2(-0.18f * size, 0.08f * size), size * 0.14f);
+            Image rightEye = CreateEyeImage("RightEye", bodyObj.transform, new Vector2(0.18f * size, 0.08f * size), size * 0.14f);
+
+            var avatar = bodyObj.AddComponent<CreatureUiAvatar>();
+            return new AvatarSlot
+            {
+                Root = bodyObj,
+                Body = bodyImg,
+                LeftEye = leftEye,
+                RightEye = rightEye,
+                Avatar = avatar,
+            };
+        }
+
+        private static Image CreateEyeImage(string name, Transform parent, Vector2 position, float size)
+        {
+            var eyeObj = new GameObject(name, typeof(RectTransform), typeof(CanvasRenderer), typeof(Image));
+            eyeObj.transform.SetParent(parent, false);
+            SetRect(eyeObj.GetComponent<RectTransform>(), new Vector2(0.5f, 0.5f), position, new Vector2(size, size));
+            Image eye = eyeObj.GetComponent<Image>();
+            eye.sprite = CreatureArtwork.PupilSprite;
+            eye.preserveAspect = true;
+            eye.raycastTarget = false;
+            return eye;
+        }
+
+        private void BindCreatureAvatar(AvatarSlot slot, int playerSeat)
+        {
+            if (slot == null || slot.Root == null)
+            {
+                return;
+            }
+
+            CreatureDefinition creature = _lobby != null ? _lobby.GetPlayerCreature(playerSeat) : null;
+            if (creature == null)
+            {
+                slot.Root.SetActive(false);
+                return;
+            }
+
+            slot.Root.SetActive(true);
+            slot.Body.color = creature.BodyColor;
+            if (slot.LeftEye != null) slot.LeftEye.color = creature.PupilColor;
+            if (slot.RightEye != null) slot.RightEye.color = creature.PupilColor;
+
+            slot.Avatar.Initialize(slot.Body, new[] { slot.LeftEye, slot.RightEye }, Mathf.Max(0, playerSeat), creature.CreatureId, creature.BodyColor);
+            slot.Avatar.ApplyProfile(creature.CreatureId, creature.BodyColor);
         }
 
         private static void Stretch(RectTransform rect)

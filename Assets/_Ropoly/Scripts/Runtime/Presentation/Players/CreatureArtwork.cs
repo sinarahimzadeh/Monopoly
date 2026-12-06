@@ -53,6 +53,7 @@ namespace Ropoly.Presentation.Players
         private static Sprite _bodySprite;
         private static Sprite _shadowSprite;
         private static Sprite _turnRingSprite;
+        private static Sprite _turnAuraSprite;
         private static Sprite _eyeScleraSprite;
         private static Sprite _pupilSprite;
         private static Sprite _glintSprite;
@@ -72,6 +73,7 @@ namespace Ropoly.Presentation.Players
         public static Sprite BodySprite => _bodySprite ??= CreateBodySprite(128);
         public static Sprite ShadowSprite => _shadowSprite ??= CreateShadowSprite(128, 64);
         public static Sprite TurnRingSprite => _turnRingSprite ??= CreateTurnRingSprite(128);
+        public static Sprite TurnAuraSprite => _turnAuraSprite ??= CreateTurnAuraSprite(128);
         public static Sprite EyeScleraSprite => _eyeScleraSprite ??= CreateEyeScleraSprite(64);
         public static Sprite PupilSprite => _pupilSprite ??= CreatePupilSprite(64);
         public static Sprite GlintSprite => _glintSprite ??= CreateDiscSprite(32, "CreatureGlint");
@@ -245,10 +247,35 @@ namespace Ropoly.Presentation.Players
                 {
                     float nx = ((x + 0.5f) / size - 0.5f) * 2f;
                     float d = Mathf.Sqrt((nx * nx) + (ny * ny));
-                    float ring = Mathf.Exp(-Mathf.Pow((d - 0.78f) / 0.08f, 2f));
-                    float outerGlow = Mathf.SmoothStep(0.98f, 0.62f, d) * 0.25f;
-                    float a = Mathf.Clamp01(ring * 0.90f + outerGlow);
+                    float crispRim = Mathf.Exp(-Mathf.Pow((d - 0.74f) / 0.052f, 2f));
+                    float softHalo = d >= 0.70f
+                        ? Mathf.Exp(-Mathf.Pow((d - 0.74f) / 0.14f, 2f)) * 0.42f
+                        : Mathf.Exp(-Mathf.Pow((d - 0.74f) / 0.10f, 2f)) * 0.22f;
+                    float edgeFade = Mathf.SmoothStep(1.0f, 0.88f, d);
+                    float a = Mathf.Clamp01((crispRim + softHalo) * edgeFade);
                     pixels[(y * size) + x] = new Color(1f, 1f, 1f, a);
+                }
+            }
+
+            tex.SetPixels(pixels);
+            tex.Apply(false, true);
+            return Sprite.Create(tex, new Rect(0f, 0f, size, size), new Vector2(0.5f, 0.5f), size);
+        }
+
+        private static Sprite CreateTurnAuraSprite(int size)
+        {
+            Texture2D tex = NewTexture(size, size, "CreatureTurnAura");
+            Color[] pixels = new Color[size * size];
+            for (int y = 0; y < size; y++)
+            {
+                float ny = ((y + 0.5f) / size - 0.5f) * 2f;
+                for (int x = 0; x < size; x++)
+                {
+                    float nx = ((x + 0.5f) / size - 0.5f) * 2f;
+                    float d = Mathf.Clamp01(Mathf.Sqrt((nx * nx) + (ny * ny)));
+                    float core = Mathf.SmoothStep(0.98f, 0.18f, d);
+                    float falloff = Mathf.Pow(core, 1.75f) * 0.85f;
+                    pixels[(y * size) + x] = new Color(1f, 1f, 1f, Mathf.Clamp01(falloff));
                 }
             }
 

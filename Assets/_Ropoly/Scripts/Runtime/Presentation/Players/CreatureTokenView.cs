@@ -92,6 +92,9 @@ namespace Ropoly.Presentation.Players
         private Transform _shadowTransform;
         private SpriteRenderer _shadowRenderer;
         private Vector3 _shadowRestScale = Vector3.one;
+        private Transform _turnAuraTransform;
+        private SpriteRenderer _turnAuraRenderer;
+        private Vector3 _turnAuraRestScale = Vector3.one;
         private Transform _turnRingTransform;
         private SpriteRenderer _turnRingRenderer;
         private Vector3 _turnRingRestScale = Vector3.one;
@@ -138,6 +141,7 @@ namespace Ropoly.Presentation.Players
             {
                 _visualRoot.localPosition = _visualRestPosition;
                 _visualRoot.localScale = Vector3.one * 0.92f;
+                SetTurnGlowVisible(false);
                 return;
             }
 
@@ -160,22 +164,27 @@ namespace Ropoly.Presentation.Players
                     _shadowRestScale.z);
             }
 
-            // Active turn halo pulse on the tile floor
-            if (_turnRingTransform != null && _turnRingRenderer != null)
+            // Active turn radial aura + luminous rim glow on the tile floor
+            bool showRing = _isTurnActive && !_isEliminated;
+            SetTurnGlowVisible(showRing);
+            if (showRing)
             {
-                bool showRing = _isTurnActive && !_isEliminated;
-                if (_turnRingRenderer.enabled != showRing)
+                float pulse = 0.5f + (0.5f * Mathf.Sin(Time.time * 3.4f));
+                if (_turnAuraTransform != null && _turnAuraRenderer != null)
                 {
-                    _turnRingRenderer.enabled = showRing;
+                    float auraScale = Mathf.Lerp(0.96f, 1.13f, pulse);
+                    _turnAuraTransform.localScale = _turnAuraRestScale * auraScale;
+                    Color auraColor = Color.Lerp(_bodyTint, Color.white, 0.28f);
+                    auraColor.a = Mathf.Lerp(0.44f, 0.74f, pulse);
+                    _turnAuraRenderer.color = auraColor;
                 }
 
-                if (showRing)
+                if (_turnRingTransform != null && _turnRingRenderer != null)
                 {
-                    float pulse = 0.5f + (0.5f * Mathf.Sin(Time.time * 4.2f));
-                    float ringScale = Mathf.Lerp(0.95f, 1.07f, pulse);
+                    float ringScale = Mathf.Lerp(0.97f, 1.07f, pulse);
                     _turnRingTransform.localScale = _turnRingRestScale * ringScale;
-                    Color ringColor = _bodyTint;
-                    ringColor.a = Mathf.Lerp(0.55f, 0.95f, pulse);
+                    Color ringColor = Color.Lerp(_bodyTint, Color.white, 0.62f);
+                    ringColor.a = Mathf.Lerp(0.78f, 1.0f, pulse);
                     _turnRingRenderer.color = ringColor;
                 }
             }
@@ -274,6 +283,19 @@ namespace Ropoly.Presentation.Players
             }
         }
 
+        private void SetTurnGlowVisible(bool visible)
+        {
+            if (_turnAuraRenderer != null && _turnAuraRenderer.enabled != visible)
+            {
+                _turnAuraRenderer.enabled = visible;
+            }
+
+            if (_turnRingRenderer != null && _turnRingRenderer.enabled != visible)
+            {
+                _turnRingRenderer.enabled = visible;
+            }
+        }
+
         /// <summary>
         /// Visually dims the token if the player has been eliminated.
         /// </summary>
@@ -348,15 +370,28 @@ namespace Ropoly.Presentation.Players
             _shadowTransform = shadowObj.transform;
             _shadowRestScale = shadowObj.transform.localScale;
 
+            // Add soft wide radial spotlight aura + luminous ring on the board floor
+            GameObject auraObj = new GameObject("Active Turn Aura");
+            auraObj.transform.SetParent(transform, false);
+            auraObj.transform.localPosition = new Vector3(0f, 0.032f, 0f);
+            auraObj.transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
+            auraObj.transform.localScale = new Vector3(1.56f, 1.56f, 1f);
+            _turnAuraRenderer = auraObj.AddComponent<SpriteRenderer>();
+            _turnAuraRenderer.sprite = CreatureArtwork.TurnAuraSprite;
+            _turnAuraRenderer.sortingOrder = -2;
+            _turnAuraRenderer.enabled = false;
+            _turnAuraTransform = auraObj.transform;
+            _turnAuraRestScale = auraObj.transform.localScale;
+
             // Add active-turn glowing ring on the board floor
             GameObject ringObj = new GameObject("Active Turn Ring");
             ringObj.transform.SetParent(transform, false);
-            ringObj.transform.localPosition = new Vector3(0f, 0.035f, 0f);
+            ringObj.transform.localPosition = new Vector3(0f, 0.042f, 0f);
             ringObj.transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
-            ringObj.transform.localScale = new Vector3(1.12f, 1.12f, 1f);
+            ringObj.transform.localScale = new Vector3(1.24f, 1.24f, 1f);
             _turnRingRenderer = ringObj.AddComponent<SpriteRenderer>();
             _turnRingRenderer.sprite = CreatureArtwork.TurnRingSprite;
-            _turnRingRenderer.sortingOrder = -2;
+            _turnRingRenderer.sortingOrder = -1;
             _turnRingRenderer.enabled = false;
             _turnRingTransform = ringObj.transform;
             _turnRingRestScale = ringObj.transform.localScale;

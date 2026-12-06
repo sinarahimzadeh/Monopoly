@@ -13,7 +13,7 @@ MonoBehaviour:
   m_Name: LocalOpportunity
   m_EditorClassIdentifier: Ropoly.Infrastructure::Ropoly.Infrastructure.Content.Board.SpecialSpaceDefinition
   _contentId: space-local-opportunity
-  _displayName: Local Opportunity
+  _displayName: Chance
   _artwork: {fileID: 0}
   _specialKind: 1
   _eventDeckId: deck-local-opportunity

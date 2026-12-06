@@ -221,24 +221,11 @@ namespace Ropoly.Presentation.Board
 
                 bool hasOverflow = _reportViewportRect != null &&
                                    _reportContentRect.rect.height > _reportViewportRect.rect.height + 1f;
-                if (!hasOverflow)
+                if (!hasOverflow || scrollToLatest)
                 {
                     _creditScrollActive = false;
                     _reportScrollRect.verticalNormalizedPosition = 1f;
                     _lastCreditScrollPos = 1f;
-                }
-                else if (scrollToLatest)
-                {
-                    if (UnityEngine.Application.isPlaying)
-                    {
-                        _creditScrollActive = true;
-                        _lastCreditScrollPos = _reportScrollRect.verticalNormalizedPosition;
-                    }
-                    else
-                    {
-                        _reportScrollRect.verticalNormalizedPosition = 0f;
-                        _lastCreditScrollPos = 0f;
-                    }
                 }
             }
         }
@@ -252,7 +239,6 @@ namespace Ropoly.Presentation.Board
 
             _ownedTileColors[tileIndex] = color;
             tile.SetOwnerMaterial(GetLitMaterial(color, 0.16f));
-            SpawnFloatingFeedback(tileIndex, "BOUGHT!", color);
             return true;
         }
 
@@ -3000,8 +2986,9 @@ namespace Ropoly.Presentation.Board
                     return "ELECTRIC\nNETWORK";
                 case "WATER SERVICE":
                     return "WATER\nSERVICE";
+                case "CHANCE":
                 case "LOCAL OPPORTUNITY":
-                    return "LOCAL\nOPPORTUNITY";
+                    return "CHANCE";
                 case "WORLD EVENT":
                     return "WORLD\nEVENT";
                 case "INCOME TAX":

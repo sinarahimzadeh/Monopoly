@@ -189,7 +189,7 @@ namespace Ropoly.Presentation.Localization
             [GameDialogKeys.ReportPaidFee] = "• {player} paid ${amount} {property}",
             [GameDialogKeys.ReportAuctionWon] = "• {winner} won {property} at auction (${amount})",
             [GameDialogKeys.ReportAuctionUnowned] = "• {property} stayed unowned after auction",
-            [GameDialogKeys.ReportCardDrawn] = "• {player} drew {card}",
+            [GameDialogKeys.ReportCardDrawn] = "• {player} drew {card}: {description}",
             [GameDialogKeys.ReportVacationBonus] = "• {player} collected ${amount} vacation bonus",
             [GameDialogKeys.ReportPassedStart] = "• {player} passed Start (+${amount})",
             [GameDialogKeys.ReportSentToDetention] = "• {player} was sent to Detention",

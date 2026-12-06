@@ -201,7 +201,7 @@ namespace Ropoly.Editor
             SpecialSpaceDefinition localOpportunity = CreateSpecialSpace(
                 "LocalOpportunity",
                 "space-local-opportunity",
-                "Local Opportunity",
+                "Chance",
                 SpecialSpaceKind.Event,
                 eventDeckId: "deck-local-opportunity");
             SpecialSpaceDefinition incomeFee = CreateSpecialSpace(

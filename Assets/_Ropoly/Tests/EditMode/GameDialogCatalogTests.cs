@@ -83,6 +83,7 @@ namespace Ropoly.Tests.EditMode
             Assert.That(cappedLog.AddEntry("• D"), Is.True);
             Assert.That(cappedLog.Entries.Count, Is.EqualTo(3));
             Assert.That(cappedLog.Entries[0], Is.EqualTo("• B"));
+            Assert.That(cappedLog.FormatReport(), Is.EqualTo("• D\n• C\n• B"));
 
             unlimitedLog.Clear();
             Assert.That(unlimitedLog.Entries, Is.Empty);
