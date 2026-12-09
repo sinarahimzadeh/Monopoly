@@ -140,6 +140,7 @@ namespace Ropoly.Presentation.Board
         private readonly Dictionary<int, BoardPreviewTileView> _tileViews =
             new Dictionary<int, BoardPreviewTileView>();
         private readonly Dictionary<int, Color> _ownedTileColors = new Dictionary<int, Color>();
+        private readonly HashSet<int> _mortgagedTiles = new HashSet<int>();
         private BoardAppearanceSettings _appearance = BoardAppearanceSettings.Default;
         private bool _appearanceLoaded;
         private RoundReportLog _roundReportLog;
@@ -157,6 +158,7 @@ namespace Ropoly.Presentation.Board
         private float _lastCreditScrollPos = 1f;
 
         public event System.Action<string> RoundReportUpdated;
+        public event System.Action<int> TileClicked;
         public string CurrentRoundReportText => _roundReportLog != null ? _roundReportLog.FormatReport() : string.Empty;
         public BoardAppearanceSettings CurrentAppearance => EnsureAppearanceLoaded();
 
@@ -239,7 +241,40 @@ namespace Ropoly.Presentation.Board
 
             _ownedTileColors[tileIndex] = color;
             tile.SetOwnerMaterial(GetLitMaterial(color, 0.16f));
+            if (_mortgagedTiles.Contains(tileIndex))
+            {
+                tile.SetMortgaged(true, GetMortgagedBandMaterial(color));
+            }
             return true;
+        }
+
+        public bool SetTileMortgaged(int tileIndex, bool isMortgaged)
+        {
+            if (!_tileViews.TryGetValue(tileIndex, out BoardPreviewTileView tile))
+            {
+                return false;
+            }
+
+            if (isMortgaged)
+            {
+                _mortgagedTiles.Add(tileIndex);
+            }
+            else
+            {
+                _mortgagedTiles.Remove(tileIndex);
+            }
+
+            Color ownerColor = _ownedTileColors.TryGetValue(tileIndex, out Color savedColor)
+                ? savedColor
+                : Color.gray;
+            tile.SetMortgaged(isMortgaged, GetMortgagedBandMaterial(ownerColor));
+            return true;
+        }
+
+        private Material GetMortgagedBandMaterial(Color ownerColor)
+        {
+            Color dimmed = Color.Lerp(ownerColor, new Color(0.24f, 0.24f, 0.30f, 1f), 0.72f);
+            return GetLitMaterial(dimmed, 0.05f);
         }
 
         public bool ClearTileOwner(int tileIndex)
@@ -250,6 +285,7 @@ namespace Ropoly.Presentation.Board
             }
 
             _ownedTileColors.Remove(tileIndex);
+            _mortgagedTiles.Remove(tileIndex);
             tile.ClearOwner();
             return true;
         }
@@ -478,6 +514,20 @@ namespace Ropoly.Presentation.Board
         }
 
         /// <summary>
+        /// Returns the concise single-line label shown on the board (e.g. "PARIS AIRPORT").
+        /// </summary>
+        public string GetTileShortDisplayName(int tileIndex)
+        {
+            string raw = GetTileDisplayName(tileIndex);
+            if (string.IsNullOrEmpty(raw))
+            {
+                return string.Empty;
+            }
+
+            return FormatLabel(raw).Replace('\n', ' ');
+        }
+
+        /// <summary>
         /// Returns the country flag sprite for city tiles, or the board icon sprite for airports and utilities.
         /// </summary>
         public Sprite GetTileBadgeSprite(int tileIndex)
@@ -519,6 +569,89 @@ namespace Ropoly.Presentation.Board
         }
 
         /// <summary>
+        /// Returns a display category label (country name, Airport, Utility, or Special) for a board tile.
+        /// </summary>
+        public string GetTileCategoryLabel(int tileIndex)
+        {
+            if (!TryGetTileDefinition(tileIndex, out BoardTileDefinition tileDef, out CountryDefinition countryDef))
+            {
+                return string.Empty;
+            }
+
+            if (countryDef != null && !string.IsNullOrWhiteSpace(countryDef.DisplayName))
+            {
+                return countryDef.DisplayName.ToUpperInvariant();
+            }
+
+            return tileDef.Kind switch
+            {
+                BoardTileKind.Airport => "AIRPORT",
+                BoardTileKind.Utility => "UTILITY",
+                _ => "BOARD SPACE",
+            };
+        }
+
+        /// <summary>
+        /// Returns the theme accent color (country set color for cities, board accent for others).
+        /// </summary>
+        public Color GetTileAccentColor(int tileIndex)
+        {
+            if (TryGetTileDefinition(tileIndex, out BoardTileDefinition tileDef, out CountryDefinition countryDef) &&
+                countryDef != null)
+            {
+                return countryDef.SetColor;
+            }
+
+            return tileDef != null && tileDef.Kind == BoardTileKind.Airport
+                ? new Color(0.24f, 0.56f, 0.92f, 1f)
+                : new Color(0.20f, 0.68f, 0.68f, 1f);
+        }
+
+        private bool TryGetTileDefinition(
+            int tileIndex,
+            out BoardTileDefinition tileDef,
+            out CountryDefinition countryDef)
+        {
+            tileDef = null;
+            countryDef = null;
+            if (_boardDefinition == null ||
+                _boardDefinition.Spaces == null ||
+                tileIndex < 0 ||
+                tileIndex >= _boardDefinition.Spaces.Count)
+            {
+                return false;
+            }
+
+            tileDef = _boardDefinition.Spaces[tileIndex];
+            if (tileDef == null)
+            {
+                return false;
+            }
+
+            if (tileDef is CityDefinition cityDef && _boardDefinition.Countries != null)
+            {
+                foreach (CountryDefinition country in _boardDefinition.Countries)
+                {
+                    if (country == null || country.Cities == null)
+                    {
+                        continue;
+                    }
+
+                    for (int i = 0; i < country.Cities.Count; i++)
+                    {
+                        if (country.Cities[i] == cityDef)
+                        {
+                            countryDef = country;
+                            return true;
+                        }
+                    }
+                }
+            }
+
+            return true;
+        }
+
+        /// <summary>
         /// Applies a new visual theme/color configuration live, preserving all owned tiles,
         /// upgrade structures, and current center status text.
         /// </summary>
@@ -532,6 +665,7 @@ namespace Ropoly.Presentation.Board
             }
 
             Dictionary<int, Color> savedOwners = new Dictionary<int, Color>(_ownedTileColors);
+            HashSet<int> savedMortgaged = new HashSet<int>(_mortgagedTiles);
             Dictionary<int, int> savedUpgrades = new Dictionary<int, int>();
             foreach (KeyValuePair<int, BoardPreviewTileView> kvp in _tileViews)
             {
@@ -556,6 +690,11 @@ namespace Ropoly.Presentation.Board
                 {
                     _ownedTileColors[owner.Key] = owner.Value;
                     tile.SetOwnerMaterial(GetLitMaterial(owner.Value, 0.16f));
+                    if (savedMortgaged.Contains(owner.Key))
+                    {
+                        _mortgagedTiles.Add(owner.Key);
+                        tile.SetMortgaged(true, GetMortgagedBandMaterial(owner.Value));
+                    }
                 }
             }
 
@@ -688,6 +827,15 @@ namespace Ropoly.Presentation.Board
             cam.nearClipPlane = 0.5f;
             cam.farClipPlane = 120f;
             cam.backgroundColor = tableBg;
+            if (UnityEngine.Application.isPlaying && cam.GetComponent<UnityEngine.EventSystems.PhysicsRaycaster>() == null)
+            {
+                cam.gameObject.AddComponent<UnityEngine.EventSystems.PhysicsRaycaster>();
+            }
+        }
+
+        private void HandleTileClicked(int tileIndex)
+        {
+            TileClicked?.Invoke(tileIndex);
         }
 
         private void OnEnable()
@@ -723,6 +871,12 @@ namespace Ropoly.Presentation.Board
             if (_reportCanvas != null && _reportCanvas.worldCamera == null)
             {
                 _reportCanvas.worldCamera = Camera.main;
+            }
+
+            Camera mainCam = Camera.main;
+            if (mainCam != null && mainCam.GetComponent<UnityEngine.EventSystems.PhysicsRaycaster>() == null)
+            {
+                mainCam.gameObject.AddComponent<UnityEngine.EventSystems.PhysicsRaycaster>();
             }
 
             if (!_creditScrollActive)
@@ -1047,6 +1201,7 @@ namespace Ropoly.Presentation.Board
                     tileGroup.transform,
                     inward);
                 tileView.ConfigureBounce(_tileShakeIntensity, _tileShakeFrequency, _tileShakeDecay, _tileVerticalDip);
+                tileView.Clicked += HandleTileClicked;
                 _tileViews.Add(tile.Index, tileView);
 
                 CreatePropertyTileVisuals(

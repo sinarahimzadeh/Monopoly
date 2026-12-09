@@ -73,6 +73,8 @@ namespace Ropoly.Presentation.Settings
         private Button _closeReadOnlyButton;
         private TMP_Text _readOnlyNoticeText;
 
+        public bool IsOpen => _overlay != null && _overlay.activeSelf;
+
         public static GameSettingsDialogView Install(Transform parentCanvasTransform)
         {
             if (parentCanvasTransform == null)

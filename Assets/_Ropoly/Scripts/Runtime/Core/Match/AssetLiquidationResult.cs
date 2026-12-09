@@ -10,5 +10,8 @@ namespace Ropoly.Core.Match
         AlreadyMortgaged = 5,
         NoLiquidationValue = 6,
         HasUpgradedPropertiesInSet = 7,
+        NotMortgaged = 8,
+        InsufficientCash = 9,
+        NotAllowedInCurrentPhase = 10,
     }
 }

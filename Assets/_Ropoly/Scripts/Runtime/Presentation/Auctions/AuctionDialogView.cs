@@ -53,6 +53,8 @@ namespace Ropoly.Presentation.Auctions
 
         // Player tabs container (for local hotseat seat selection)
         private Transform _playerTabsContainer;
+
+        public bool IsOpen => _overlay != null && _overlay.activeSelf;
         private readonly List<Button> _playerTabButtons = new();
         private readonly List<TMP_Text> _playerTabLabels = new();
 

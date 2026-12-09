@@ -46,6 +46,7 @@ namespace Ropoly.Core.Match
         public int UpgradeCost { get; }
         public string CountryId { get; }
         public int DowngradeRefund => UpgradeCost / 2;
+        public int UnmortgageCost => MortgageValue <= 0 ? 0 : MortgageValue + ((MortgageValue + 9) / 10);
         public IReadOnlyList<int> RentValues => _rentValues;
         public int OwnerPlayerIndex { get; private set; }
         public int UpgradeLevel { get; private set; }
@@ -124,6 +125,17 @@ namespace Ropoly.Core.Match
             }
 
             IsMortgaged = true;
+            return true;
+        }
+
+        internal bool TryUnmortgage(int playerIndex)
+        {
+            if (OwnerPlayerIndex != playerIndex || !IsMortgaged)
+            {
+                return false;
+            }
+
+            IsMortgaged = false;
             return true;
         }
 

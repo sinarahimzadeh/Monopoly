@@ -87,6 +87,17 @@ namespace Ropoly.Presentation.Lobby
         private TMP_Text _hudStatusText;
         private bool _showingLogTab;
 
+        private GameObject _myPropertiesPanel;
+        private TMP_Text _myPropertiesTitleText;
+        private TMP_Text _myPropertiesCountText;
+        private Transform _myPropertiesContent;
+        private TMP_Text _myPropertiesEmptyText;
+        private Dice.DiceController _cachedDiceController;
+
+        public bool IsAnySettingsModalOpen =>
+            (_boardThemeDialog != null && _boardThemeDialog.IsOpen) ||
+            (_settingsDialog != null && _settingsDialog.IsOpen);
+
         public GameRulesetSnapshot ActiveRules
         {
             get
@@ -152,6 +163,7 @@ namespace Ropoly.Presentation.Lobby
             EnsureRulesButton();
             StyleGameInterface();
             EnsureHudLogDrawer();
+            EnsureMyPropertiesPanel();
             if (_boardPreview != null)
             {
                 _boardPreview.RoundReportUpdated -= HandleRoundReportUpdated;
@@ -159,6 +171,10 @@ namespace Ropoly.Presentation.Lobby
             }
             _lobbyOverlay.SetActive(true);
             _matchHudPanel.SetActive(false);
+            if (_myPropertiesPanel != null)
+            {
+                _myPropertiesPanel.SetActive(false);
+            }
             ClearSpawnedTokens();
             RefreshInterface();
         }
@@ -280,9 +296,13 @@ namespace Ropoly.Presentation.Lobby
             }
 
             SpawnSelectedCreatures();
-            RefreshMatchHud();
             _lobbyOverlay.SetActive(false);
             _matchHudPanel.SetActive(true);
+            if (_myPropertiesPanel != null)
+            {
+                _myPropertiesPanel.SetActive(true);
+            }
+            RefreshMatchHud();
             _boardPreview.ClearRoundReport();
             _boardPreview.SetStatusText(GameDialogCatalog.Get(GameDialogKeys.MatchReady));
             MatchStarted?.Invoke(_session);
@@ -352,8 +372,24 @@ namespace Ropoly.Presentation.Lobby
             }
 
             _activePlayerIndex = 0;
+            SetMatchHudTitle("ONLINE MATCH");
             StartMatch();
             return _session.State.Phase == MatchPhase.InProgress;
+        }
+
+        private void SetMatchHudTitle(string titleText)
+        {
+            if (_matchHudPanel == null)
+            {
+                return;
+            }
+
+            Transform title = _matchHudPanel.transform.Find("Title");
+            TMP_Text tmp = title != null ? title.GetComponent<TMP_Text>() : null;
+            if (tmp != null)
+            {
+                tmp.text = titleText;
+            }
         }
 
         private void EnsureRulesButton()
@@ -601,8 +637,8 @@ namespace Ropoly.Presentation.Lobby
                 RectTransform hudRect = _matchHudPanel.transform as RectTransform;
                 if (hudRect != null)
                 {
-                    hudRect.sizeDelta = new Vector2(338f, 710f);
-                    hudRect.anchoredPosition = new Vector2(-190f, -12f);
+                    hudRect.sizeDelta = new Vector2(338f, 636f);
+                    hudRect.anchoredPosition = new Vector2(-190f, 124f);
                 }
 
                 Transform title = _matchHudPanel.transform.Find("Title");
@@ -611,8 +647,8 @@ namespace Ropoly.Presentation.Lobby
                     titleRect.anchorMin = new Vector2(0.5f, 1f);
                     titleRect.anchorMax = new Vector2(0.5f, 1f);
                     titleRect.pivot = new Vector2(0.5f, 0.5f);
-                    titleRect.anchoredPosition = new Vector2(0f, -26f);
-                    titleRect.sizeDelta = new Vector2(298f, 34f);
+                    titleRect.anchoredPosition = new Vector2(0f, -24f);
+                    titleRect.sizeDelta = new Vector2(298f, 32f);
                 }
 
                 Transform status = _matchHudPanel.transform.Find("Status");
@@ -623,8 +659,8 @@ namespace Ropoly.Presentation.Lobby
                         statusRect.anchorMin = new Vector2(0.5f, 1f);
                         statusRect.anchorMax = new Vector2(0.5f, 1f);
                         statusRect.pivot = new Vector2(0.5f, 0.5f);
-                        statusRect.anchoredPosition = new Vector2(0f, -88f);
-                        statusRect.sizeDelta = new Vector2(298f, 20f);
+                        statusRect.anchoredPosition = new Vector2(0f, -82f);
+                        statusRect.sizeDelta = new Vector2(298f, 18f);
                     }
 
                     TMP_Text statusText = status.GetComponent<TMP_Text>();
@@ -651,8 +687,8 @@ namespace Ropoly.Presentation.Lobby
                     rowRect.anchorMin = new Vector2(0.5f, 1f);
                     rowRect.anchorMax = new Vector2(0.5f, 1f);
                     rowRect.pivot = new Vector2(0.5f, 0.5f);
-                    rowRect.sizeDelta = new Vector2(298f, 66f);
-                    rowRect.anchoredPosition = new Vector2(0f, -138f - (index * 74f));
+                    rowRect.sizeDelta = new Vector2(298f, 56f);
+                    rowRect.anchoredPosition = new Vector2(0f, -126f - (index * 60f));
                 }
 
                 _hudRows[index].SetTurnActive(false);
@@ -675,8 +711,8 @@ namespace Ropoly.Presentation.Lobby
             swRect.anchorMin = new Vector2(0.5f, 1f);
             swRect.anchorMax = new Vector2(0.5f, 1f);
             swRect.pivot = new Vector2(0.5f, 0.5f);
-            swRect.anchoredPosition = new Vector2(0f, -60f);
-            swRect.sizeDelta = new Vector2(298f, 30f);
+            swRect.anchoredPosition = new Vector2(0f, -56f);
+            swRect.sizeDelta = new Vector2(298f, 28f);
 
             _playersTabButton = CreateHudTabButton(switcher.transform, "PlayersTabButton", "PLAYERS", -76f, font, out _);
             _playersTabButton.onClick.AddListener(() => SetHudTab(showLog: false));
@@ -691,8 +727,8 @@ namespace Ropoly.Presentation.Lobby
             logRect.anchorMin = new Vector2(0.5f, 1f);
             logRect.anchorMax = new Vector2(0.5f, 1f);
             logRect.pivot = new Vector2(0.5f, 1f);
-            logRect.anchoredPosition = new Vector2(0f, -104f);
-            logRect.sizeDelta = new Vector2(298f, 294f);
+            logRect.anchoredPosition = new Vector2(0f, -96f);
+            logRect.sizeDelta = new Vector2(298f, 246f);
             RopolyUiTheme.ApplyCard(logPanel.GetComponent<Image>(), RopolyUiTheme.SubPanelBackground);
 
             GameObject viewport = new GameObject("Viewport", typeof(RectTransform), typeof(Image), typeof(RectMask2D));
@@ -1172,6 +1208,311 @@ namespace Ropoly.Presentation.Lobby
                     _spawnedTokens[index].SetEliminated(players[index].IsEliminated);
                 }
             }
+
+            RefreshMyPropertiesPanel();
+            Dice.DiceController dice = GetDiceController();
+            dice?.PropertyDetailDialogView?.Refresh();
+        }
+
+        private Dice.DiceController GetDiceController()
+        {
+            if (_cachedDiceController == null)
+            {
+                _cachedDiceController = FindFirstObjectByType<Dice.DiceController>();
+            }
+
+            return _cachedDiceController;
+        }
+
+        private void EnsureMyPropertiesPanel()
+        {
+            if (_matchHudPanel == null || _myPropertiesPanel != null || _matchHudPanel.transform.parent == null)
+            {
+                return;
+            }
+
+            TMP_FontAsset font = _selectionPrompt != null ? _selectionPrompt.font : null;
+
+            GameObject panel = new GameObject("MyPropertiesHudPanel", typeof(RectTransform), typeof(CanvasRenderer), typeof(Image));
+            panel.transform.SetParent(_matchHudPanel.transform.parent, false);
+            RectTransform panelRect = panel.GetComponent<RectTransform>();
+            panelRect.anchorMin = new Vector2(1f, 0.5f);
+            panelRect.anchorMax = new Vector2(1f, 0.5f);
+            panelRect.pivot = new Vector2(0.5f, 0.5f);
+            panelRect.anchoredPosition = new Vector2(-190f, -342f);
+            panelRect.sizeDelta = new Vector2(338f, 268f);
+            RopolyUiTheme.ApplyPanel(panel.GetComponent<Image>(), RopolyUiTheme.PanelBackground);
+
+            _myPropertiesTitleText = CreatePanelLabel(panel.transform, "Title", "MY PROPERTIES", 14.5f, FontStyles.Bold,
+                TextAlignmentOptions.Left, new Vector2(-28f, 111f), new Vector2(238f, 22f), Color.white, font);
+            _myPropertiesCountText = CreatePanelLabel(panel.transform, "Count", "0", 14f, FontStyles.Bold,
+                TextAlignmentOptions.Right, new Vector2(124f, 111f), new Vector2(54f, 22f), RopolyUiTheme.MintAccent, font);
+            CreatePanelLabel(panel.transform, "Hint", "TAP A PROPERTY OR BOARD TILE", 9.5f, FontStyles.Bold,
+                TextAlignmentOptions.Left, new Vector2(0f, 92f), new Vector2(298f, 15f), RopolyUiTheme.MutedTextColor, font);
+
+            GameObject listPanel = new GameObject("PropertiesScroll", typeof(RectTransform), typeof(CanvasRenderer), typeof(Image), typeof(ScrollRect));
+            listPanel.transform.SetParent(panel.transform, false);
+            RectTransform listRect = listPanel.GetComponent<RectTransform>();
+            listRect.anchorMin = new Vector2(0.5f, 0f);
+            listRect.anchorMax = new Vector2(0.5f, 0f);
+            listRect.pivot = new Vector2(0.5f, 0f);
+            listRect.anchoredPosition = new Vector2(0f, 14f);
+            listRect.sizeDelta = new Vector2(298f, 200f);
+            RopolyUiTheme.ApplyCard(listPanel.GetComponent<Image>(), RopolyUiTheme.SubPanelBackground, addShadow: false);
+
+            GameObject viewport = new GameObject("Viewport", typeof(RectTransform), typeof(Image), typeof(RectMask2D));
+            viewport.transform.SetParent(listPanel.transform, false);
+            RectTransform vpRect = viewport.GetComponent<RectTransform>();
+            vpRect.anchorMin = Vector2.zero;
+            vpRect.anchorMax = Vector2.one;
+            vpRect.offsetMin = new Vector2(8f, 8f);
+            vpRect.offsetMax = new Vector2(-8f, -8f);
+            viewport.GetComponent<Image>().color = new Color(0f, 0f, 0f, 0.004f);
+
+            GameObject content = new GameObject("Content", typeof(RectTransform), typeof(VerticalLayoutGroup), typeof(ContentSizeFitter));
+            content.transform.SetParent(viewport.transform, false);
+            RectTransform contentRect = content.GetComponent<RectTransform>();
+            contentRect.anchorMin = new Vector2(0f, 1f);
+            contentRect.anchorMax = new Vector2(1f, 1f);
+            contentRect.pivot = new Vector2(0.5f, 1f);
+            contentRect.sizeDelta = Vector2.zero;
+
+            VerticalLayoutGroup vlg = content.GetComponent<VerticalLayoutGroup>();
+            vlg.spacing = 6f;
+            vlg.padding = new RectOffset(0, 0, 2, 2);
+            vlg.childControlWidth = true;
+            vlg.childControlHeight = true;
+            vlg.childForceExpandWidth = true;
+            vlg.childForceExpandHeight = false;
+
+            ContentSizeFitter csf = content.GetComponent<ContentSizeFitter>();
+            csf.horizontalFit = ContentSizeFitter.FitMode.Unconstrained;
+            csf.verticalFit = ContentSizeFitter.FitMode.PreferredSize;
+
+            ScrollRect scroll = listPanel.GetComponent<ScrollRect>();
+            scroll.horizontal = false;
+            scroll.vertical = true;
+            scroll.viewport = vpRect;
+            scroll.content = contentRect;
+            scroll.scrollSensitivity = 24f;
+            scroll.movementType = ScrollRect.MovementType.Clamped;
+
+            _myPropertiesEmptyText = CreatePanelLabel(listPanel.transform, "EmptyLabel",
+                "NO PROPERTIES OWNED YET", 11.5f, FontStyles.Bold,
+                TextAlignmentOptions.Center, Vector2.zero, new Vector2(260f, 36f), RopolyUiTheme.MutedTextColor, font);
+
+            _myPropertiesPanel = panel;
+            _myPropertiesContent = content.transform;
+            _myPropertiesPanel.SetActive(_matchHudPanel.activeSelf);
+        }
+
+        private void RefreshMyPropertiesPanel()
+        {
+            if (_myPropertiesPanel == null || _myPropertiesContent == null || _session == null)
+            {
+                return;
+            }
+
+            if (_session.State.Phase != MatchPhase.InProgress || _session.State.Turn == null)
+            {
+                return;
+            }
+
+            for (int i = _myPropertiesContent.childCount - 1; i >= 0; i--)
+            {
+                Destroy(_myPropertiesContent.GetChild(i).gameObject);
+            }
+
+            Dice.DiceController dice = GetDiceController();
+            int seatIndex = dice != null ? dice.GetCurrentLocalPlayerSeat() : _session.State.Turn.CurrentPlayerIndex;
+            if (seatIndex < 0 || seatIndex >= _session.State.Players.Count)
+            {
+                seatIndex = _session.State.Turn.CurrentPlayerIndex;
+            }
+
+            PlayerState owner = _session.State.Players[seatIndex];
+            IReadOnlyList<PropertyState> owned = _session.GetPropertiesOwnedBy(seatIndex);
+            List<PropertyState> sorted = new List<PropertyState>(owned);
+            sorted.Sort((a, b) => a.TileIndex.CompareTo(b.TileIndex));
+
+            if (_myPropertiesTitleText != null)
+            {
+                bool isFixedOnlineSeat = dice != null && dice.GetCurrentLocalPlayerSeat() != _session.State.Turn.CurrentPlayerIndex;
+                _myPropertiesTitleText.text = isFixedOnlineSeat
+                    ? "MY PROPERTIES"
+                    : $"{owner.DisplayName.ToUpperInvariant()} PROPERTIES";
+            }
+
+            if (_myPropertiesCountText != null)
+            {
+                _myPropertiesCountText.text = $"{sorted.Count}";
+            }
+
+            if (_myPropertiesEmptyText != null)
+            {
+                _myPropertiesEmptyText.gameObject.SetActive(sorted.Count == 0);
+            }
+
+            TMP_FontAsset font = _selectionPrompt != null ? _selectionPrompt.font : null;
+            for (int i = 0; i < sorted.Count; i++)
+            {
+                PropertyState prop = sorted[i];
+                CreateOwnedPropertyRow(prop, font, dice);
+            }
+        }
+
+        private void CreateOwnedPropertyRow(PropertyState prop, TMP_FontAsset font, Dice.DiceController dice)
+        {
+            GameObject rowObj = new GameObject($"MyProp_{prop.TileIndex}", typeof(RectTransform), typeof(CanvasRenderer), typeof(Image), typeof(Button), typeof(LayoutElement));
+            rowObj.transform.SetParent(_myPropertiesContent, false);
+            if (rowObj.transform is RectTransform rowRect)
+            {
+                rowRect.sizeDelta = new Vector2(0f, 36f);
+            }
+
+            LayoutElement layout = rowObj.GetComponent<LayoutElement>();
+            layout.preferredHeight = 36f;
+            layout.minHeight = 36f;
+
+            Button btn = rowObj.GetComponent<Button>();
+            btn.targetGraphic = rowObj.GetComponent<Image>();
+            Color rowTint = prop.IsMortgaged ? new Color(0.24f, 0.13f, 0.22f, 0.96f) : RopolyUiTheme.CardBackground;
+            RopolyUiTheme.ApplyButton(btn, rowTint, usePill: false, addShadow: false);
+
+            // Country accent stripe on left edge
+            Color accentColor = _boardPreview != null ? _boardPreview.GetTileAccentColor(prop.TileIndex) : RopolyUiTheme.MintAccent;
+            GameObject stripe = new GameObject("Stripe", typeof(RectTransform), typeof(CanvasRenderer), typeof(Image));
+            stripe.transform.SetParent(rowObj.transform, false);
+            RectTransform stripeRect = stripe.GetComponent<RectTransform>();
+            stripeRect.anchorMin = new Vector2(0f, 0.5f);
+            stripeRect.anchorMax = new Vector2(0f, 0.5f);
+            stripeRect.anchoredPosition = new Vector2(6f, 0f);
+            stripeRect.sizeDelta = new Vector2(4f, 22f);
+            Image stripeImg = stripe.GetComponent<Image>();
+            stripeImg.color = prop.IsMortgaged ? new Color(0.45f, 0.45f, 0.52f, 1f) : accentColor;
+            stripeImg.raycastTarget = false;
+
+            // Framed flag / icon badge
+            Sprite badgeSprite = _boardPreview != null ? _boardPreview.GetTileBadgeSprite(prop.TileIndex) : null;
+            float textLeftX = 16f;
+            if (badgeSprite != null)
+            {
+                GameObject frame = new GameObject("FlagFrame", typeof(RectTransform), typeof(CanvasRenderer), typeof(Image));
+                frame.transform.SetParent(rowObj.transform, false);
+                RectTransform frameRect = frame.GetComponent<RectTransform>();
+                frameRect.anchorMin = new Vector2(0f, 0.5f);
+                frameRect.anchorMax = new Vector2(0f, 0.5f);
+                frameRect.anchoredPosition = new Vector2(27f, 0f);
+                frameRect.sizeDelta = new Vector2(28f, 18f);
+                Image frameImg = frame.GetComponent<Image>();
+                frameImg.color = new Color(0.05f, 0.03f, 0.10f, 0.92f);
+                frameImg.raycastTarget = false;
+
+                GameObject icon = new GameObject("Flag", typeof(RectTransform), typeof(CanvasRenderer), typeof(Image));
+                icon.transform.SetParent(frame.transform, false);
+                RectTransform iconRect = icon.GetComponent<RectTransform>();
+                iconRect.anchorMin = Vector2.zero;
+                iconRect.anchorMax = Vector2.one;
+                iconRect.offsetMin = new Vector2(1.5f, 1.5f);
+                iconRect.offsetMax = new Vector2(-1.5f, -1.5f);
+                Image iconImg = icon.GetComponent<Image>();
+                iconImg.sprite = badgeSprite;
+                iconImg.preserveAspect = true;
+                iconImg.raycastTarget = false;
+                textLeftX = 48f;
+            }
+
+            string tileName = _boardPreview != null
+                ? _boardPreview.GetTileShortDisplayName(prop.TileIndex)
+                : prop.DisplayName;
+
+            string statusTag = null;
+            Color statusColor = Color.white;
+            if (prop.IsMortgaged)
+            {
+                statusTag = "MORTGAGED";
+                statusColor = new Color(1f, 0.48f, 0.44f, 1f);
+            }
+            else if (prop.UpgradeLevel >= 5)
+            {
+                statusTag = "HOTEL";
+                statusColor = new Color(1f, 0.84f, 0.30f, 1f);
+            }
+            else if (prop.UpgradeLevel > 0)
+            {
+                statusTag = prop.UpgradeLevel == 1 ? "1 HOUSE" : $"{prop.UpgradeLevel} HOUSES";
+                statusColor = RopolyUiTheme.MintAccent;
+            }
+
+            bool hasStatus = !string.IsNullOrEmpty(statusTag);
+
+            GameObject nameObj = new GameObject("Name", typeof(RectTransform), typeof(TextMeshProUGUI));
+            nameObj.transform.SetParent(rowObj.transform, false);
+            RectTransform nameRect = nameObj.GetComponent<RectTransform>();
+            nameRect.anchorMin = new Vector2(0f, 0.5f);
+            nameRect.anchorMax = new Vector2(1f, 0.5f);
+            nameRect.offsetMin = new Vector2(textLeftX, -14f);
+            nameRect.offsetMax = new Vector2(hasStatus ? -82f : -12f, 14f);
+            TextMeshProUGUI nameTmp = nameObj.GetComponent<TextMeshProUGUI>();
+            if (font != null) nameTmp.font = font;
+            nameTmp.text = tileName.ToUpperInvariant();
+            nameTmp.fontSize = 12f;
+            nameTmp.fontStyle = FontStyles.Bold;
+            nameTmp.alignment = TextAlignmentOptions.MidlineLeft;
+            nameTmp.color = prop.IsMortgaged ? RopolyUiTheme.MutedTextColor : Color.white;
+            nameTmp.textWrappingMode = TextWrappingModes.NoWrap;
+            nameTmp.overflowMode = TextOverflowModes.Ellipsis;
+            nameTmp.raycastTarget = false;
+
+            if (hasStatus)
+            {
+                GameObject badgeObj = new GameObject("Badge", typeof(RectTransform), typeof(TextMeshProUGUI));
+                badgeObj.transform.SetParent(rowObj.transform, false);
+                RectTransform badgeRect = badgeObj.GetComponent<RectTransform>();
+                badgeRect.anchorMin = new Vector2(1f, 0.5f);
+                badgeRect.anchorMax = new Vector2(1f, 0.5f);
+                badgeRect.anchoredPosition = new Vector2(-43f, 0f);
+                badgeRect.sizeDelta = new Vector2(74f, 22f);
+                TextMeshProUGUI badgeTmp = badgeObj.GetComponent<TextMeshProUGUI>();
+                if (font != null) badgeTmp.font = font;
+                badgeTmp.text = statusTag;
+                badgeTmp.fontSize = 10f;
+                badgeTmp.fontStyle = FontStyles.Bold;
+                badgeTmp.alignment = TextAlignmentOptions.MidlineRight;
+                badgeTmp.color = statusColor;
+                badgeTmp.raycastTarget = false;
+            }
+
+            int capturedTile = prop.TileIndex;
+            btn.onClick.AddListener(() => dice?.PropertyDetailDialogView?.Open(capturedTile));
+        }
+
+        private static TMP_Text CreatePanelLabel(
+            Transform parent,
+            string name,
+            string text,
+            float fontSize,
+            FontStyles style,
+            TextAlignmentOptions alignment,
+            Vector2 anchoredPosition,
+            Vector2 size,
+            Color color,
+            TMP_FontAsset font)
+        {
+            GameObject go = new GameObject(name, typeof(RectTransform), typeof(TextMeshProUGUI));
+            go.transform.SetParent(parent, false);
+            RectTransform rect = go.GetComponent<RectTransform>();
+            rect.anchoredPosition = anchoredPosition;
+            rect.sizeDelta = size;
+            TextMeshProUGUI tmp = go.GetComponent<TextMeshProUGUI>();
+            if (font != null) tmp.font = font;
+            tmp.text = text;
+            tmp.fontSize = fontSize;
+            tmp.fontStyle = style;
+            tmp.alignment = alignment;
+            tmp.color = color;
+            tmp.raycastTarget = false;
+            return tmp;
         }
 
         private void HandlePlayerRowClicked(int targetPlayerIndex)
@@ -1216,6 +1557,7 @@ namespace Ropoly.Presentation.Lobby
                     spawnPosition,
                     Quaternion.identity,
                     _spawnedTokenRoot);
+                tokenObject.layer = 2; // Ignore Raycast so board tile clicks pass cleanly beneath tokens
                 CreatureTokenView token = tokenObject.GetComponent<CreatureTokenView>();
                 if (token == null)
                 {
@@ -1424,9 +1766,13 @@ namespace Ropoly.Presentation.Lobby
             _session.TryStartMatch();
 
             SpawnSelectedCreatures();
-            RefreshMatchHud();
             _lobbyOverlay.SetActive(false);
             _matchHudPanel.SetActive(true);
+            if (_myPropertiesPanel != null)
+            {
+                _myPropertiesPanel.SetActive(true);
+            }
+            RefreshMatchHud();
             _boardPreview.ClearRoundReport();
             _boardPreview.SetStatusText(GameDialogCatalog.Get(GameDialogKeys.MatchReady));
             MatchStarted?.Invoke(_session);
@@ -1474,6 +1820,11 @@ namespace Ropoly.Presentation.Lobby
 
             _lobbyOverlay.SetActive(true);
             _matchHudPanel.SetActive(false);
+            if (_myPropertiesPanel != null)
+            {
+                _myPropertiesPanel.SetActive(false);
+            }
+            SetMatchHudTitle("LOCAL MATCH");
             _boardPreview.ClearRoundReport();
             _boardPreview.SetStatusText(GameDialogCatalog.Get(GameDialogKeys.LobbyChooseCreature));
             _activePlayerIndex = 0;

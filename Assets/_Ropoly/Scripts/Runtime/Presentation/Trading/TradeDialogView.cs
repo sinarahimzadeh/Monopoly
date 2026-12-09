@@ -203,20 +203,22 @@ namespace Ropoly.Presentation.Trading
             session.PlayerEliminated -= HandlePlayerEliminated;
         }
 
+        public bool IsModalOpen => _overlay != null && _overlay.activeSelf;
+
         private void BuildHudButton()
         {
             Transform parent = _diceController.PrimaryButton != null
                 ? _diceController.PrimaryButton.transform.parent
                 : transform;
             _hudTradeButton = CreateButton("TradeButton", parent, "TRADE",
-                new Vector2(0f, 44f), new Vector2(264f, 42f), RopolyUiTheme.TradeActionColor, 16f, out _hudTradeButtonLabel);
+                new Vector2(0f, 34f), new Vector2(264f, 40f), RopolyUiTheme.TradeActionColor, 15f, out _hudTradeButtonLabel);
             if (_hudTradeButton.transform is RectTransform tradeRect)
             {
                 tradeRect.anchorMin = new Vector2(0.5f, 0f);
                 tradeRect.anchorMax = new Vector2(0.5f, 0f);
                 tradeRect.pivot = new Vector2(0.5f, 0.5f);
-                tradeRect.anchoredPosition = new Vector2(0f, 44f);
-                tradeRect.sizeDelta = new Vector2(264f, 42f);
+                tradeRect.anchoredPosition = new Vector2(0f, 34f);
+                tradeRect.sizeDelta = new Vector2(264f, 40f);
             }
 
             RopolyUiTheme.ApplyButton(_hudTradeButton, RopolyUiTheme.TradeActionColor);

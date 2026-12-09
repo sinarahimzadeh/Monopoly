@@ -1308,9 +1308,9 @@ namespace Ropoly.Core.Match
 
         public AssetLiquidationResult TryMortgageProperty(int tileIndex)
         {
-            if (!TryGetDebtProperty(tileIndex, out PropertyState property, out int playerIndex))
+            if (!TryGetManageableProperty(tileIndex, out PropertyState property, out int playerIndex))
             {
-                return GetDebtPropertyFailure(tileIndex, property);
+                return GetManageablePropertyFailure(tileIndex, property);
             }
 
             if (!_mortgageEnabled)
@@ -1340,11 +1340,40 @@ namespace Ropoly.Core.Match
             return AssetLiquidationResult.Success;
         }
 
+        public AssetLiquidationResult TryUnmortgageProperty(int tileIndex)
+        {
+            if (!TryGetManageableProperty(tileIndex, out PropertyState property, out int playerIndex))
+            {
+                return GetManageablePropertyFailure(tileIndex, property);
+            }
+
+            if (!_mortgageEnabled)
+            {
+                return AssetLiquidationResult.MortgageDisabled;
+            }
+
+            if (!property.IsMortgaged)
+            {
+                return AssetLiquidationResult.NotMortgaged;
+            }
+
+            int cost = property.UnmortgageCost;
+            PlayerState player = State.MutablePlayers[playerIndex];
+            if (cost > 0 && !player.TrySpendCash(cost))
+            {
+                return AssetLiquidationResult.InsufficientCash;
+            }
+
+            property.TryUnmortgage(playerIndex);
+            ResetTurnDeadline();
+            return AssetLiquidationResult.Success;
+        }
+
         public AssetLiquidationResult TrySellPropertyToBank(int tileIndex)
         {
-            if (!TryGetDebtProperty(tileIndex, out PropertyState property, out int playerIndex))
+            if (!TryGetManageableProperty(tileIndex, out PropertyState property, out int playerIndex))
             {
-                return GetDebtPropertyFailure(tileIndex, property);
+                return GetManageablePropertyFailure(tileIndex, property);
             }
 
             if (property.Kind == BoardTileKind.City &&
@@ -1853,14 +1882,14 @@ namespace Ropoly.Core.Match
             return TryDowngradeProperty(tileIndex, out _);
         }
 
-        private bool TryGetDebtProperty(
+        private bool TryGetManageableProperty(
             int tileIndex,
             out PropertyState property,
             out int playerIndex)
         {
             property = null;
             playerIndex = PropertyState.UnownedPlayerIndex;
-            if (!IsResolvingDebt())
+            if (!CanManageOwnedProperties())
             {
                 return false;
             }
@@ -1870,18 +1899,26 @@ namespace Ropoly.Core.Match
                    property.OwnerPlayerIndex == playerIndex;
         }
 
-        private AssetLiquidationResult GetDebtPropertyFailure(
+        private AssetLiquidationResult GetManageablePropertyFailure(
             int tileIndex,
             PropertyState property)
         {
-            if (!IsResolvingDebt())
+            if (!CanManageOwnedProperties())
             {
-                return AssetLiquidationResult.NotResolvingDebt;
+                return AssetLiquidationResult.NotAllowedInCurrentPhase;
             }
 
             return property == null && !_propertiesByTileIndex.ContainsKey(tileIndex)
                 ? AssetLiquidationResult.PropertyNotFound
                 : AssetLiquidationResult.NotOwnedByCurrentPlayer;
+        }
+
+        private bool CanManageOwnedProperties()
+        {
+            return IsResolvingDebt() ||
+                   (State.Phase == MatchPhase.InProgress &&
+                    State.Turn != null &&
+                    State.Turn.Phase != TurnPhase.Moving);
         }
 
         private bool IsResolvingDebt()

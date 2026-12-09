@@ -43,10 +43,12 @@ namespace Ropoly.Presentation.Localization
         public const string DebtNeeded = "status.debt_needed";
         public const string RentPaid = "status.rent_paid";
         public const string MortgageFailed = "status.mortgage_failed";
+        public const string UnmortgageFailed = "status.unmortgage_failed";
         public const string DowngradeFailed = "status.downgrade_failed";
         public const string SaleFailed = "status.sale_failed";
         public const string MoreCashNeeded = "status.more_cash_needed";
         public const string ActionPropertyMortgaged = "action.property_mortgaged";
+        public const string ActionPropertyUnmortgaged = "action.property_unmortgaged";
         public const string ActionBuildingSold = "action.building_sold";
         public const string ActionPropertySoldToBank = "action.property_sold_to_bank";
 
@@ -90,6 +92,7 @@ namespace Ropoly.Presentation.Localization
         public const string ReportEscapedDetentionDoubles = "report.escaped_detention_doubles";
         public const string ReportTradeCompleted = "report.trade_completed";
         public const string ReportPropertyMortgaged = "report.property_mortgaged";
+        public const string ReportPropertyUnmortgaged = "report.property_unmortgaged";
         public const string ReportBuildingSold = "report.building_sold";
         public const string ReportPropertySold = "report.property_sold";
         public const string ReportPlayerEliminated = "report.player_eliminated";
@@ -151,10 +154,12 @@ namespace Ropoly.Presentation.Localization
             [GameDialogKeys.DebtNeeded] = "{player} NEEDS ${amount} FOR {property}{reward}",
             [GameDialogKeys.RentPaid] = "{player} PAID {owner} ${amount} FOR {property}{reward}",
             [GameDialogKeys.MortgageFailed] = "MORTGAGE FAILED  •  {reason}",
+            [GameDialogKeys.UnmortgageFailed] = "UNMORTGAGE FAILED  •  {reason}",
             [GameDialogKeys.DowngradeFailed] = "DOWNGRADE FAILED  •  {reason}",
             [GameDialogKeys.SaleFailed] = "SALE FAILED  •  {reason}",
             [GameDialogKeys.MoreCashNeeded] = "{action}  •  MORE CASH IS STILL NEEDED",
             [GameDialogKeys.ActionPropertyMortgaged] = "PROPERTY MORTGAGED",
+            [GameDialogKeys.ActionPropertyUnmortgaged] = "PROPERTY UNMORTGAGED",
             [GameDialogKeys.ActionBuildingSold] = "BUILDING SOLD (+${amount})",
             [GameDialogKeys.ActionPropertySoldToBank] = "PROPERTY SOLD TO BANK",
 
@@ -198,6 +203,7 @@ namespace Ropoly.Presentation.Localization
             [GameDialogKeys.ReportEscapedDetentionDoubles] = "• {player} rolled doubles to leave Detention",
             [GameDialogKeys.ReportTradeCompleted] = "• {proposer} traded with {target}",
             [GameDialogKeys.ReportPropertyMortgaged] = "• {player} mortgaged {property}",
+            [GameDialogKeys.ReportPropertyUnmortgaged] = "• {player} unmortgaged {property} (-${amount})",
             [GameDialogKeys.ReportBuildingSold] = "• {player} sold building on {property} (+${amount})",
             [GameDialogKeys.ReportPropertySold] = "• {player} sold {property} to bank",
             [GameDialogKeys.ReportPlayerEliminated] = "• {player} eliminated ({reason})",

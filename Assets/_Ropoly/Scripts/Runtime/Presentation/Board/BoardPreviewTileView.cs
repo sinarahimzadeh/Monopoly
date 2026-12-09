@@ -1,11 +1,13 @@
+using System;
 using Ropoly.Core.Board;
 using TMPro;
 using UnityEngine;
+using UnityEngine.EventSystems;
 
 namespace Ropoly.Presentation.Board
 {
     [DisallowMultipleComponent]
-    public sealed class BoardPreviewTileView : MonoBehaviour
+    public sealed class BoardPreviewTileView : MonoBehaviour, IPointerClickHandler
     {
         [SerializeField]
         private int _index;
@@ -33,6 +35,10 @@ namespace Ropoly.Presentation.Board
         private Color _unownedBandTextColor = new Color(0.14f, 0.11f, 0.25f, 1f);
         private Color _ownedBandTextColor = Color.white;
         private bool _isOwned;
+        private bool _isMortgaged;
+        private Material _activeOwnerMaterial;
+
+        public event Action<int> Clicked;
 
         [Header("Dynamic Shake & Bounce Physics")]
         [SerializeField]
@@ -241,6 +247,7 @@ namespace Ropoly.Presentation.Board
             }
 
             _isOwned = true;
+            _activeOwnerMaterial = material;
             if (_ownerBandRenderer != null)
             {
                 _ownerBandRenderer.sharedMaterial = material;
@@ -280,9 +287,29 @@ namespace Ropoly.Presentation.Board
             RefreshOwnerBandUpgradeText();
         }
 
+        public void SetMortgaged(bool mortgaged, Material mortgageMaterial = null)
+        {
+            _isMortgaged = mortgaged;
+            if (_ownerBandRenderer != null)
+            {
+                if (mortgaged && mortgageMaterial != null)
+                {
+                    _ownerBandRenderer.sharedMaterial = mortgageMaterial;
+                }
+                else if (!mortgaged && _activeOwnerMaterial != null)
+                {
+                    _ownerBandRenderer.sharedMaterial = _activeOwnerMaterial;
+                }
+            }
+
+            RefreshOwnerBandUpgradeText();
+        }
+
         public void ClearOwner()
         {
             _isOwned = false;
+            _isMortgaged = false;
+            _activeOwnerMaterial = null;
             if (_ownerBandRenderer != null)
             {
                 _ownerBandRenderer.sharedMaterial = _neutralOwnerBandMaterial;
@@ -318,7 +345,11 @@ namespace Ropoly.Presentation.Board
                 ? (ownerLuminance > 0.68f ? _unownedBandTextColor : _ownedBandTextColor)
                 : _unownedBandTextColor;
 
-            if (UpgradeLevel >= 5)
+            if (_isMortgaged)
+            {
+                _ownerBandUpgradeText.text = "MORTGAGED";
+            }
+            else if (UpgradeLevel >= 5)
             {
                 _ownerBandUpgradeText.text = "HOTEL";
             }
@@ -335,6 +366,16 @@ namespace Ropoly.Presentation.Board
                     ? _bandPriceText
                     : string.Empty;
             }
+        }
+
+        public void OnPointerClick(PointerEventData eventData)
+        {
+            if (eventData == null || eventData.dragging || eventData.button != PointerEventData.InputButton.Left)
+            {
+                return;
+            }
+
+            Clicked?.Invoke(_index);
         }
     }
 }

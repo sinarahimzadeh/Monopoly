@@ -13,6 +13,7 @@ using Ropoly.Presentation.Lobby;
 using Ropoly.Presentation.Localization;
 using Ropoly.Presentation.Navigation;
 using Ropoly.Presentation.Players;
+using Ropoly.Presentation.Properties;
 using Ropoly.Presentation.Results;
 using Ropoly.Presentation.Trading;
 using Ropoly.Presentation.UI;
@@ -33,6 +34,7 @@ namespace Ropoly.Presentation.Dice
         UseDetentionWaiver,
         PayDetentionBail,
         MortgageProperty,
+        UnmortgageProperty,
         SellProperty,
         DeclareBankruptcy,
         ProposeTrade,
@@ -152,6 +154,8 @@ namespace Ropoly.Presentation.Dice
         [SerializeField]
         private AuctionDialogView _auctionDialogView;
 
+        private PropertyDetailDialogView _propertyDetailDialogView;
+
         private readonly SystemDiceRollSource _rollSource = new SystemDiceRollSource();
         private Coroutine _rollRoutine;
         private Coroutine _movementRoutine;
@@ -199,6 +203,12 @@ namespace Ropoly.Presentation.Dice
         public TradeDialogView TradeDialogView => _tradeDialogView;
         public MatchResultsView MatchResultsView => _matchResultsView;
         public AuctionDialogView AuctionDialogView => _auctionDialogView;
+        public PropertyDetailDialogView PropertyDetailDialogView => _propertyDetailDialogView;
+
+        public bool CanLocalPlayerManageProperties()
+        {
+            return _externalCommandHandler == null || _externalInputAllowed;
+        }
 
         private void Awake()
         {
@@ -265,6 +275,17 @@ namespace Ropoly.Presentation.Dice
                     _boardPreview,
                     onBid: HandleAuctionBidByLocal,
                     onPass: HandleAuctionPassByLocal);
+            }
+
+            if (_propertyDetailDialogView == null)
+            {
+                _propertyDetailDialogView = PropertyDetailDialogView.Install(_lobby, this, _boardPreview);
+            }
+
+            if (_boardPreview != null)
+            {
+                _boardPreview.TileClicked -= HandleBoardTileClicked;
+                _boardPreview.TileClicked += HandleBoardTileClicked;
             }
 
             if (_lobby.Session != null && _lobby.Session.State.Phase == MatchPhase.InProgress)
@@ -381,6 +402,11 @@ namespace Ropoly.Presentation.Dice
 
         private void OnDestroy()
         {
+            if (_boardPreview != null)
+            {
+                _boardPreview.TileClicked -= HandleBoardTileClicked;
+            }
+
             if (_lobby != null)
             {
                 _lobby.MatchStarted -= HandleMatchStarted;
@@ -667,6 +693,17 @@ namespace Ropoly.Presentation.Dice
                     ("building", buildingName),
                     ("property", tileName)));
 
+                if (_lobby.Session.State.Turn?.Phase == TurnPhase.AwaitingRoll)
+                {
+                    _pendingUpgradeTileIndex = -1;
+                    _boardPreview.SetStatusText(GameDialogCatalog.Format(
+                        GameDialogKeys.BuiltUpgradeMore,
+                        ("building", buildingName),
+                        ("property", tileName.ToUpperInvariant())));
+                    RefreshAwaitingRoll();
+                    return true;
+                }
+
                 if (_lobby.Session.CanUpgradeProperty(tileIndex, out _))
                 {
                     _pendingUpgradeTileIndex = tileIndex;
@@ -680,11 +717,14 @@ namespace Ropoly.Presentation.Dice
             }
 
             _pendingUpgradeTileIndex = -1;
-            SetDecisionMode(false);
-            _primaryButtonLabel.text = "END ROUND";
-            _primaryButton.interactable = true;
-            _boardPreview.SetStatusText(GameDialogCatalog.Get(GameDialogKeys.UpgradeComplete));
-            EnforceBotButtonLock();
+            if (_lobby.Session.State.Turn?.Phase == TurnPhase.AwaitingTurnEnd)
+            {
+                SetDecisionMode(false);
+                _primaryButtonLabel.text = "END ROUND";
+                _primaryButton.interactable = true;
+                _boardPreview.SetStatusText(GameDialogCatalog.Get(GameDialogKeys.UpgradeComplete));
+                EnforceBotButtonLock();
+            }
             return true;
         }
 
@@ -1812,6 +1852,31 @@ namespace Ropoly.Presentation.Dice
             EnforceBotButtonLock();
         }
 
+        public void RequestBuildUpgrade(int tileIndex)
+        {
+            if (TrySendExternalCommand(ExternalTurnAction.UpgradeProperty, tileIndex))
+            {
+                return;
+            }
+
+            ApplyExternalPropertyUpgrade(tileIndex);
+        }
+
+        public void RequestMortgageProperty(int tileIndex)
+        {
+            MortgageProperty(tileIndex);
+        }
+
+        public void RequestUnmortgageProperty(int tileIndex)
+        {
+            UnmortgageProperty(tileIndex);
+        }
+
+        public void RequestSellOrDowngradeProperty(int tileIndex)
+        {
+            SellProperty(tileIndex);
+        }
+
         private void MortgageProperty(int tileIndex)
         {
             if (TrySendExternalCommand(ExternalTurnAction.MortgageProperty, tileIndex))
@@ -1834,6 +1899,7 @@ namespace Ropoly.Presentation.Dice
                 return false;
             }
 
+            _boardPreview.SetTileMortgaged(tileIndex, true);
             string tileName = _boardPreview.GetTileDisplayName(tileIndex);
             PlayerState actingPlayer = _lobby.Session.State.Players[_lobby.Session.State.Turn.CurrentPlayerIndex];
             _boardPreview.AddRoundReport(GameDialogCatalog.Format(
@@ -1841,7 +1907,45 @@ namespace Ropoly.Presentation.Dice
                 ("player", actingPlayer.DisplayName),
                 ("property", tileName)));
             _lobby.RefreshMatchHud();
-            TryFinishDebtAfterAssetAction(GameDialogCatalog.Get(GameDialogKeys.ActionPropertyMortgaged));
+            FinishAssetAction(GameDialogCatalog.Get(GameDialogKeys.ActionPropertyMortgaged));
+            return true;
+        }
+
+        private void UnmortgageProperty(int tileIndex)
+        {
+            if (TrySendExternalCommand(ExternalTurnAction.UnmortgageProperty, tileIndex))
+            {
+                return;
+            }
+
+            ApplyExternalUnmortgageProperty(tileIndex);
+        }
+
+        public bool ApplyExternalUnmortgageProperty(int tileIndex)
+        {
+            int unmortgageCost = _lobby.Session.TryGetPropertyAt(tileIndex, out PropertyState prop)
+                ? prop.UnmortgageCost
+                : 0;
+            AssetLiquidationResult result = _lobby.Session.TryUnmortgageProperty(tileIndex);
+            if (result != AssetLiquidationResult.Success)
+            {
+                _boardPreview.SetStatusText(GameDialogCatalog.Format(
+                    GameDialogKeys.UnmortgageFailed,
+                    ("reason", result)));
+                return false;
+            }
+
+            _boardPreview.SetTileMortgaged(tileIndex, false);
+            string tileName = _boardPreview.GetTileDisplayName(tileIndex);
+            PlayerState actingPlayer = _lobby.Session.State.Players[_lobby.Session.State.Turn.CurrentPlayerIndex];
+            _boardPreview.AddRoundReport(GameDialogCatalog.Format(
+                GameDialogKeys.ReportPropertyUnmortgaged,
+                ("player", actingPlayer.DisplayName),
+                ("property", tileName),
+                ("amount", $"{unmortgageCost:N0}")));
+            _lobby.RefreshMatchHud();
+            _boardPreview.SetStatusText(GameDialogCatalog.Get(GameDialogKeys.ActionPropertyUnmortgaged));
+            RefreshInteractiveButtonsAfterAssetChange();
             return true;
         }
 
@@ -1879,7 +1983,7 @@ namespace Ropoly.Presentation.Dice
                     ("property", tileName),
                     ("amount", $"{refund:N0}")));
                 _lobby.RefreshMatchHud();
-                TryFinishDebtAfterAssetAction(GameDialogCatalog.Format(
+                FinishAssetAction(GameDialogCatalog.Format(
                     GameDialogKeys.ActionBuildingSold,
                     ("amount", $"{refund:N0}")));
                 return true;
@@ -1901,8 +2005,60 @@ namespace Ropoly.Presentation.Dice
                 ("player", actingPlayer.DisplayName),
                 ("property", tileName)));
             _lobby.RefreshMatchHud();
-            TryFinishDebtAfterAssetAction(GameDialogCatalog.Get(GameDialogKeys.ActionPropertySoldToBank));
+            FinishAssetAction(GameDialogCatalog.Get(GameDialogKeys.ActionPropertySoldToBank));
             return true;
+        }
+
+        private void FinishAssetAction(string actionMessage)
+        {
+            if (_lobby.Session?.State?.Turn?.Phase == TurnPhase.DebtResolution)
+            {
+                TryFinishDebtAfterAssetAction(actionMessage);
+                return;
+            }
+
+            _boardPreview.SetStatusText(actionMessage);
+            RefreshInteractiveButtonsAfterAssetChange();
+        }
+
+        private void RefreshInteractiveButtonsAfterAssetChange()
+        {
+            TurnState turn = _lobby?.Session?.State?.Turn;
+            if (turn == null)
+            {
+                return;
+            }
+
+            if (turn.Phase == TurnPhase.AwaitingRoll)
+            {
+                RefreshAwaitingRoll();
+            }
+            else if (turn.Phase == TurnPhase.AwaitingPropertyDecision && _pendingOffer != null)
+            {
+                int buyerCash = _lobby.Session.State.Players[_pendingOffer.PlayerIndex].Cash;
+                bool canAfford = buyerCash >= _pendingOffer.PurchasePrice;
+                _primaryButtonLabel.text = canAfford ? $"BUY ${_pendingOffer.PurchasePrice:N0}" : "CAN'T AFFORD";
+                _primaryButton.interactable = canAfford && (_externalCommandHandler == null || _externalInputAllowed);
+                EnforceBotButtonLock();
+            }
+            else if (turn.Phase == TurnPhase.AwaitingTurnEnd && _pendingUpgradeTileIndex >= 0 &&
+                     _lobby.Session.TryGetPropertyAt(_pendingUpgradeTileIndex, out PropertyState upgradeProp))
+            {
+                if (_lobby.Session.CanUpgradeProperty(_pendingUpgradeTileIndex, out _))
+                {
+                    _primaryButtonLabel.text = $"UPGRADE ${upgradeProp.UpgradeCost:N0}";
+                    _primaryButton.interactable = _externalCommandHandler == null || _externalInputAllowed;
+                }
+                else
+                {
+                    _pendingUpgradeTileIndex = -1;
+                    SetDecisionMode(false);
+                    _primaryButtonLabel.text = "END ROUND";
+                    _primaryButton.interactable = _externalCommandHandler == null || _externalInputAllowed;
+                }
+
+                EnforceBotButtonLock();
+            }
         }
 
         private void TryFinishDebtAfterAssetAction(string actionMessage)
@@ -1982,6 +2138,23 @@ namespace Ropoly.Presentation.Dice
             }
         }
 
+        private void HandleBoardTileClicked(int tileIndex)
+        {
+            if (_lobby?.Session == null || _lobby.Session.State.Phase != MatchPhase.InProgress)
+            {
+                return;
+            }
+
+            if ((_tradeDialogView != null && _tradeDialogView.IsModalOpen) ||
+                (_auctionDialogView != null && _auctionDialogView.IsOpen) ||
+                (_lobby != null && _lobby.IsAnySettingsModalOpen))
+            {
+                return;
+            }
+
+            _propertyDetailDialogView?.Open(tileIndex);
+        }
+
         private void StyleControls()
         {
             _singleButtonWidth = 264f;
@@ -1994,8 +2167,8 @@ namespace Ropoly.Presentation.Dice
                 controlsRect.anchorMin = new Vector2(0.5f, 0f);
                 controlsRect.anchorMax = new Vector2(0.5f, 0f);
                 controlsRect.pivot = new Vector2(0.5f, 0f);
-                controlsRect.anchoredPosition = new Vector2(0f, 18f);
-                controlsRect.sizeDelta = new Vector2(298f, 276f);
+                controlsRect.anchoredPosition = new Vector2(0f, 12f);
+                controlsRect.sizeDelta = new Vector2(298f, 234f);
 
                 Image controlsImage = controlsTransform.GetComponent<Image>();
                 if (controlsImage == null)
@@ -2012,8 +2185,8 @@ namespace Ropoly.Presentation.Dice
                 turnRect.anchorMin = new Vector2(0.5f, 1f);
                 turnRect.anchorMax = new Vector2(0.5f, 1f);
                 turnRect.pivot = new Vector2(0.5f, 0.5f);
-                turnRect.anchoredPosition = new Vector2(0f, -28f);
-                turnRect.sizeDelta = new Vector2(272f, 28f);
+                turnRect.anchoredPosition = new Vector2(0f, -20f);
+                turnRect.sizeDelta = new Vector2(272f, 24f);
             }
 
             if (_resultLabel != null && _resultLabel.transform is RectTransform resultRect)
@@ -2021,12 +2194,12 @@ namespace Ropoly.Presentation.Dice
                 resultRect.anchorMin = new Vector2(0.5f, 1f);
                 resultRect.anchorMax = new Vector2(0.5f, 1f);
                 resultRect.pivot = new Vector2(0.5f, 0.5f);
-                resultRect.anchoredPosition = new Vector2(0f, -56f);
-                resultRect.sizeDelta = new Vector2(272f, 24f);
+                resultRect.anchoredPosition = new Vector2(0f, -44f);
+                resultRect.sizeDelta = new Vector2(272f, 22f);
             }
 
-            ConfigureActionButtonRect(_primaryButton, 106f);
-            ConfigureActionButtonRect(_secondaryButton, 106f);
+            ConfigureActionButtonRect(_primaryButton, 84f);
+            ConfigureActionButtonRect(_secondaryButton, 84f);
 
             RopolyUiTheme.ApplyButton(_primaryButton, RopolyUiTheme.PrimaryActionColor);
             RopolyUiTheme.ApplyButton(_secondaryButton, RopolyUiTheme.SecondaryActionColor);
@@ -2041,7 +2214,7 @@ namespace Ropoly.Presentation.Dice
                 rect.anchorMax = new Vector2(0.5f, 0f);
                 rect.pivot = new Vector2(0.5f, 0.5f);
                 rect.anchoredPosition = new Vector2(rect.anchoredPosition.x, anchoredY);
-                rect.sizeDelta = new Vector2(rect.sizeDelta.x, 50f);
+                rect.sizeDelta = new Vector2(rect.sizeDelta.x, 46f);
             }
         }
 

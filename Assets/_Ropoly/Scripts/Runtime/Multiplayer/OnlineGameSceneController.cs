@@ -187,6 +187,7 @@ namespace Ropoly.Multiplayer
                 ExternalTurnAction.UseDetentionWaiver => OnlineMatchCommandKind.UseDetentionWaiver,
                 ExternalTurnAction.PayDetentionBail => OnlineMatchCommandKind.PayDetentionBail,
                 ExternalTurnAction.MortgageProperty => OnlineMatchCommandKind.MortgageProperty,
+                ExternalTurnAction.UnmortgageProperty => OnlineMatchCommandKind.UnmortgageProperty,
                 ExternalTurnAction.SellProperty => OnlineMatchCommandKind.SellProperty,
                 ExternalTurnAction.DeclareBankruptcy => OnlineMatchCommandKind.DeclareBankruptcy,
                 ExternalTurnAction.ProposeTrade => OnlineMatchCommandKind.ProposeTrade,
@@ -264,6 +265,7 @@ namespace Ropoly.Multiplayer
                 OnlineMatchCommandKind.UseDetentionWaiver => ApplyHostDetentionWaiver(),
                 OnlineMatchCommandKind.PayDetentionBail => ApplyHostDetentionBail(),
                 OnlineMatchCommandKind.MortgageProperty => ApplyHostMortgage(command.IntValue),
+                OnlineMatchCommandKind.UnmortgageProperty => ApplyHostUnmortgage(command.IntValue),
                 OnlineMatchCommandKind.SellProperty => ApplyHostSale(command.IntValue),
                 OnlineMatchCommandKind.DeclareBankruptcy => ApplyHostBankruptcy(),
                 OnlineMatchCommandKind.ProposeTrade => ApplyHostProposeTrade(senderSeat, command.StringValue),
@@ -369,6 +371,17 @@ namespace Ropoly.Multiplayer
                 ? new OnlineMatchEventData
                 {
                     Kind = OnlineMatchEventKind.PropertyMortgaged,
+                    IntValue = tileIndex
+                }
+                : null;
+        }
+
+        private OnlineMatchEventData ApplyHostUnmortgage(int tileIndex)
+        {
+            return _dice.ApplyExternalUnmortgageProperty(tileIndex)
+                ? new OnlineMatchEventData
+                {
+                    Kind = OnlineMatchEventKind.PropertyUnmortgaged,
                     IntValue = tileIndex
                 }
                 : null;
@@ -532,6 +545,9 @@ namespace Ropoly.Multiplayer
                     break;
                 case OnlineMatchEventKind.PropertyMortgaged:
                     _dice.ApplyExternalMortgageProperty(matchEvent.IntValue);
+                    break;
+                case OnlineMatchEventKind.PropertyUnmortgaged:
+                    _dice.ApplyExternalUnmortgageProperty(matchEvent.IntValue);
                     break;
                 case OnlineMatchEventKind.PropertySold:
                     _dice.ApplyExternalSellProperty(matchEvent.IntValue);

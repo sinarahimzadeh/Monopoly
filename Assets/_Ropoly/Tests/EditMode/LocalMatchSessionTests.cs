@@ -393,6 +393,52 @@ namespace Ropoly.Tests.EditMode
                 Is.EqualTo(AssetLiquidationResult.Success));
         }
 
+        [Test]
+        public void ActiveTurn_MortgageAndUnmortgage_UpdatesCashAndMortgageState()
+        {
+            BoardSnapshot board = new BoardSnapshot(
+                BoardContentLimits.CurrentSchemaVersion,
+                "mortgage-board",
+                "Mortgage Board",
+                new[]
+                {
+                    new CountrySnapshot("country-a", "Country A", 2, 1000, 2024, "Test", "#336699", new[] { "city-1", "city-2" }),
+                },
+                new[]
+                {
+                    new CitySnapshot("city-1", "City 1", 100, 50, 50, new[] { 10, 30, 60, 120, 200, 300 }),
+                    new CitySnapshot("city-2", "City 2", 120, 60, 50, new[] { 12, 36, 72, 140, 240, 350 }),
+                },
+                System.Array.Empty<AirportSnapshot>(),
+                System.Array.Empty<UtilitySnapshot>(),
+                new[]
+                {
+                    new SpecialSpaceSnapshot("space-start", "Start", SpecialSpaceKind.Start, string.Empty, 0),
+                },
+                new[]
+                {
+                    new BoardTileSnapshot(0, BoardTileKind.Special, "space-start"),
+                    new BoardTileSnapshot(1, BoardTileKind.City, "city-1"),
+                    new BoardTileSnapshot(2, BoardTileKind.City, "city-2"),
+                });
+
+            LocalMatchSession session = CreateStartedTwoPlayerSession(board, startingCash: 200);
+            Assert.That(session.TryRollDice(new FixedDiceRollSource(1, 0), out _), Is.True);
+            Assert.That(session.TryBeginMovement(out _), Is.True);
+            Assert.That(session.TryCompleteMovement(), Is.True);
+            Assert.That(session.TryPurchaseCurrentProperty(), Is.EqualTo(PropertyPurchaseResult.Success));
+            Assert.That(session.State.Players[0].Cash, Is.EqualTo(100));
+
+            Assert.That(session.TryMortgageProperty(1), Is.EqualTo(AssetLiquidationResult.Success));
+            Assert.That(session.TryGetPropertyAt(1, out PropertyState property), Is.True);
+            Assert.That(property.IsMortgaged, Is.True);
+            Assert.That(session.State.Players[0].Cash, Is.EqualTo(150));
+
+            Assert.That(session.TryUnmortgageProperty(1), Is.EqualTo(AssetLiquidationResult.Success));
+            Assert.That(property.IsMortgaged, Is.False);
+            Assert.That(session.State.Players[0].Cash, Is.EqualTo(150 - property.UnmortgageCost));
+        }
+
         private static LocalMatchSession CreateStartedTwoPlayerSession()
         {
             LocalMatchSession session = new LocalMatchSession(2, 1500, CreatureIds);
