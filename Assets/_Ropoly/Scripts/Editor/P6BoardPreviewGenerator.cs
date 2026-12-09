@@ -281,7 +281,7 @@ namespace Ropoly.Editor
             GameObject cameraObject = new GameObject("Main Camera");
             cameraObject.tag = "MainCamera";
             cameraObject.transform.SetPositionAndRotation(
-                new Vector3(2.25f, 40.58f, -16.64f),
+                new Vector3(0.15f, 41.40f, -17.00f),
                 Quaternion.Euler(68f, 0f, 0f));
             Camera camera = cameraObject.AddComponent<Camera>();
             camera.clearFlags = CameraClearFlags.SolidColor;

@@ -5,6 +5,7 @@ using Ropoly.Core.Rules;
 using Ropoly.Infrastructure.Content;
 using Ropoly.Infrastructure.Content.Players;
 using Ropoly.Presentation.Board;
+using Ropoly.Presentation.Chat;
 using Ropoly.Presentation.Localization;
 using Ropoly.Presentation.Players;
 using Ropoly.Presentation.Settings;
@@ -80,6 +81,13 @@ namespace Ropoly.Presentation.Lobby
         private Button _settingsHeaderButton;
         private Button _boardThemeButton;
         private BoardThemeDialogView _boardThemeDialog;
+        private GroupChatView _groupChat;
+        private Button _chatHeaderButton;
+        private TMP_Text _chatHeaderLabel;
+        private Action<string> _externalChatSender;
+        private Action _reopenOnlinePreGameSettings;
+        private int _onlineLocalSeat = -1;
+        private int _localChatSenderSeat;
 
         private Button _playersTabButton;
         private Button _logTabButton;
@@ -148,6 +156,7 @@ namespace Ropoly.Presentation.Lobby
             StyleGameInterface();
             EnsureHudLogDrawer();
             EnsureMyPropertiesPanel();
+            EnsureGroupChat();
             if (_boardPreview != null)
             {
                 _boardPreview.RoundReportUpdated -= HandleRoundReportUpdated;
@@ -326,6 +335,7 @@ namespace Ropoly.Presentation.Lobby
             RefreshMatchHud();
             _boardPreview.ClearRoundReport();
             _boardPreview.SetStatusText(GameDialogCatalog.Get(GameDialogKeys.MatchReady));
+            OpenGroupChatForMatch();
             MatchStarted?.Invoke(_session);
         }
 
@@ -407,6 +417,7 @@ namespace Ropoly.Presentation.Lobby
             _boardPreview.ClearRoundReport();
             RefreshMatchHud();
             ShowPreGameWaitingStatus();
+            OpenGroupChatForPreGame();
         }
 
         public void ShowPreGameWaitingStatus()
@@ -1030,14 +1041,26 @@ namespace Ropoly.Presentation.Lobby
                 _boardThemeDialog.Hide();
             }
 
+            if (_groupChat != null && _groupChat.IsExpanded)
+            {
+                _groupChat.SetExpanded(false);
+            }
+
             EnsureSettingsDialog();
             if (_isPreGameSetup)
             {
-                if (_isPreGameOwner && _lobbyOverlay != null && !_lobbyOverlay.activeSelf &&
+                if (_lobbyOverlay != null && !_lobbyOverlay.activeSelf &&
                     _session != null && _session.State.Phase == MatchPhase.Lobby &&
                     (_settingsDialog == null || !_settingsDialog.IsOpen))
                 {
-                    OpenPreGameSettingsForLocalOwner();
+                    if (_reopenOnlinePreGameSettings != null)
+                    {
+                        _reopenOnlinePreGameSettings.Invoke();
+                    }
+                    else if (_isPreGameOwner)
+                    {
+                        OpenPreGameSettingsForLocalOwner();
+                    }
                 }
 
                 _settingsDialog?.transform.SetAsLastSibling();
@@ -1070,6 +1093,11 @@ namespace Ropoly.Presentation.Lobby
             if (_settingsDialog != null && _settingsDialog.IsOpen)
             {
                 _settingsDialog.Hide();
+            }
+
+            if (_groupChat != null && _groupChat.IsExpanded)
+            {
+                _groupChat.SetExpanded(false);
             }
 
             if (_boardPreview == null)
@@ -1125,6 +1153,22 @@ namespace Ropoly.Presentation.Lobby
                     themeRect,
                     132f,
                     OpenSettingsDialog);
+            }
+
+            if (_chatHeaderButton == null && _settingsHeaderButton != null)
+            {
+                RectTransform settingsRect = _settingsHeaderButton.GetComponent<RectTransform>();
+                _chatHeaderButton = CreateHeaderPillButton(
+                    header,
+                    "ChatHeaderButton",
+                    "CHAT",
+                    templateButton,
+                    settingsRect,
+                    108f,
+                    ToggleGroupChat);
+                _chatHeaderLabel = _chatHeaderButton != null
+                    ? _chatHeaderButton.GetComponentInChildren<TMP_Text>(true)
+                    : null;
             }
         }
 
@@ -1439,8 +1483,258 @@ namespace Ropoly.Presentation.Lobby
             }
 
             RefreshMyPropertiesPanel();
+            _groupChat?.RefreshSenderChip();
             Dice.DiceController dice = GetDiceController();
             dice?.PropertyDetailDialogView?.Refresh();
+        }
+
+        private void EnsureGroupChat()
+        {
+            if (_groupChat != null)
+            {
+                return;
+            }
+
+            Transform canvasTransform = _matchHudPanel != null
+                ? _matchHudPanel.transform.parent
+                : (_lobbyOverlay != null ? _lobbyOverlay.transform.parent : null);
+            TMP_FontAsset font = _selectionPrompt != null
+                ? _selectionPrompt.font
+                : (_hudStatusText != null ? _hudStatusText.font : null);
+
+            _groupChat = GroupChatView.Install(
+                canvasTransform,
+                ResolveChatSenderStyle,
+                ResolveLocalChatSenderSeat,
+                HandleChatSubmitted,
+                CycleLocalChatSender,
+                font);
+
+            if (_groupChat != null)
+            {
+                _groupChat.UnreadCountChanged += HandleGroupChatUnreadChanged;
+                _groupChat.SetVisible(false, expanded: true);
+            }
+        }
+
+        public void ConfigureOnlineChat(
+            int localSeatIndex,
+            Action<string> sendAction,
+            Action reopenPreGameSettings = null)
+        {
+            _onlineLocalSeat = localSeatIndex;
+            _externalChatSender = sendAction;
+            _reopenOnlinePreGameSettings = reopenPreGameSettings;
+            EnsureGroupChat();
+            UpdateGroupChatHeaderContext();
+        }
+
+        public void ClearOnlineChat()
+        {
+            _onlineLocalSeat = -1;
+            _externalChatSender = null;
+            _reopenOnlinePreGameSettings = null;
+            UpdateGroupChatHeaderContext();
+        }
+
+        public void ReceiveGroupChatMessage(int senderPlayerIndex, string text)
+        {
+            EnsureGroupChat();
+            if (_groupChat == null || string.IsNullOrWhiteSpace(text))
+            {
+                return;
+            }
+
+            string senderName = _session != null &&
+                                senderPlayerIndex >= 0 &&
+                                senderPlayerIndex < _session.State.Players.Count
+                ? _session.State.Players[senderPlayerIndex].DisplayName
+                : $"PLAYER {Math.Max(1, senderPlayerIndex + 1)}";
+
+            _groupChat.AppendPlayerMessage(senderPlayerIndex, senderName, text);
+        }
+
+        public void ToggleGroupChat()
+        {
+            if (_session == null || (_lobbyOverlay != null && _lobbyOverlay.activeSelf))
+            {
+                return;
+            }
+
+            EnsureGroupChat();
+            if (_groupChat == null)
+            {
+                return;
+            }
+
+            if (_groupChat.IsExpanded)
+            {
+                _groupChat.SetExpanded(false);
+                return;
+            }
+
+            if (_boardThemeDialog != null && _boardThemeDialog.IsOpen)
+            {
+                _boardThemeDialog.Hide();
+            }
+
+            if (_settingsDialog != null && _settingsDialog.IsOpen)
+            {
+                _settingsDialog.Hide();
+            }
+
+            _groupChat.SetVisible(true, expanded: true);
+            _groupChat.transform.SetAsLastSibling();
+        }
+
+        private void OpenGroupChatForPreGame()
+        {
+            EnsureGroupChat();
+            if (_groupChat == null)
+            {
+                return;
+            }
+
+            _groupChat.ClearMessages();
+            UpdateGroupChatHeaderContext();
+            _groupChat.AppendSystemMessage("PRE-GAME GROUP CHAT READY  •  SAY HELLO!");
+            _groupChat.SetVisible(true, expanded: false);
+        }
+
+        private void OpenGroupChatForMatch()
+        {
+            EnsureGroupChat();
+            if (_groupChat == null)
+            {
+                return;
+            }
+
+            UpdateGroupChatHeaderContext();
+            _groupChat.AppendSystemMessage("MATCH STARTED  •  GOOD LUCK EVERYONE!");
+            _groupChat.SetVisible(true, expanded: true);
+        }
+
+        private void UpdateGroupChatHeaderContext()
+        {
+            if (_groupChat == null || _session == null)
+            {
+                return;
+            }
+
+            int playerCount = _session.State.Players.Count;
+            bool isOnline = _externalChatSender != null;
+            int humanCount = 0;
+            for (int i = 0; i < playerCount; i++)
+            {
+                if (!_session.State.Players[i].IsBot)
+                {
+                    humanCount++;
+                }
+            }
+
+            string subtitle = isOnline
+                ? $"{playerCount} PLAYERS  •  LIVE ROOM CHAT"
+                : $"{playerCount} PLAYERS  •  LOCAL GROUP CHAT";
+            _groupChat.SetHeaderContext(subtitle, canCycleLocalSender: !isOnline && humanCount > 1);
+        }
+
+        private void HandleChatSubmitted(int senderIndex, string cleanText)
+        {
+            if (_externalChatSender != null)
+            {
+                _externalChatSender.Invoke(cleanText);
+                return;
+            }
+
+            ReceiveGroupChatMessage(senderIndex, cleanText);
+        }
+
+        private int ResolveLocalChatSenderSeat()
+        {
+            if (_externalChatSender != null && _onlineLocalSeat >= 0)
+            {
+                return _onlineLocalSeat;
+            }
+
+            if (_session == null || _session.State.Players.Count == 0)
+            {
+                return 0;
+            }
+
+            IReadOnlyList<PlayerState> players = _session.State.Players;
+            if (_localChatSenderSeat >= 0 &&
+                _localChatSenderSeat < players.Count &&
+                !players[_localChatSenderSeat].IsBot)
+            {
+                return _localChatSenderSeat;
+            }
+
+            if (_session.State.Turn != null)
+            {
+                int turnSeat = _session.State.Turn.CurrentPlayerIndex;
+                if (turnSeat >= 0 && turnSeat < players.Count && !players[turnSeat].IsBot)
+                {
+                    return turnSeat;
+                }
+            }
+
+            for (int i = 0; i < players.Count; i++)
+            {
+                if (!players[i].IsBot)
+                {
+                    return i;
+                }
+            }
+
+            return 0;
+        }
+
+        private void CycleLocalChatSender()
+        {
+            if (_session == null || _session.State.Players.Count == 0)
+            {
+                return;
+            }
+
+            IReadOnlyList<PlayerState> players = _session.State.Players;
+            int start = ResolveLocalChatSenderSeat();
+            for (int offset = 1; offset <= players.Count; offset++)
+            {
+                int candidate = (start + offset) % players.Count;
+                if (!players[candidate].IsBot)
+                {
+                    _localChatSenderSeat = candidate;
+                    return;
+                }
+            }
+        }
+
+        private ChatSenderStyle ResolveChatSenderStyle(int playerIndex)
+        {
+            if (_session == null || playerIndex < 0 || playerIndex >= _session.State.Players.Count)
+            {
+                return new ChatSenderStyle(
+                    $"PLAYER {Math.Max(1, playerIndex + 1)}",
+                    RopolyUiTheme.MintAccent,
+                    isLocalPlayer: false,
+                    isBot: false);
+            }
+
+            PlayerState player = _session.State.Players[playerIndex];
+            CreatureDefinition creature = FindCreature(player.CreatureId);
+            Color accent = creature != null ? creature.BodyColor : RopolyUiTheme.MintAccent;
+            bool isSelf = _externalChatSender != null
+                ? playerIndex == _onlineLocalSeat
+                : playerIndex == ResolveLocalChatSenderSeat();
+            return new ChatSenderStyle(player.DisplayName, accent, isSelf, player.IsBot);
+        }
+
+        private void HandleGroupChatUnreadChanged(int unreadCount)
+        {
+            if (_chatHeaderLabel != null)
+            {
+                _chatHeaderLabel.text = unreadCount > 0 ? $"CHAT ({unreadCount})" : "CHAT";
+            }
         }
 
         private Dice.DiceController GetDiceController()
@@ -1992,6 +2286,7 @@ namespace Ropoly.Presentation.Lobby
             RefreshMatchHud();
             _boardPreview.ClearRoundReport();
             _boardPreview.SetStatusText(GameDialogCatalog.Get(GameDialogKeys.MatchReady));
+            OpenGroupChatForMatch();
             MatchStarted?.Invoke(_session);
         }
 
@@ -2027,6 +2322,7 @@ namespace Ropoly.Presentation.Lobby
             SetMatchHudTitle("LOCAL MATCH");
             _boardPreview.ClearRoundReport();
             _boardPreview.SetStatusText(GameDialogCatalog.Get(GameDialogKeys.LobbyChooseCreature));
+            _groupChat?.SetVisible(false, expanded: true);
             _activePlayerIndex = 0;
             RefreshInterface();
         }

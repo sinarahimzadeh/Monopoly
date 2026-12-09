@@ -88,6 +88,10 @@ namespace Ropoly.Multiplayer
 
             _dice.SetLocalSeatIndex(_service.LocalSeatIndex);
             _dice.ConfigureExternalAuthority(HandleLocalAction, _service.IsHost);
+            _lobby.ConfigureOnlineChat(
+                _service.LocalSeatIndex,
+                text => _service.SendMatchCommand(OnlineMatchCommandKind.SendChatMessage, stringValue: text),
+                () => OpenPreGameSettingsDrawer(_lobby.ActiveRules));
             _lobby.ShowPreGameWaitingStatus();
             _service.MatchCommandReceived += HandleMatchCommand;
             _service.MatchEventReceived += HandleMatchEvent;
@@ -210,6 +214,7 @@ namespace Ropoly.Multiplayer
             if (_lobby != null)
             {
                 _lobby.MatchStarted -= HandleLobbyMatchStarted;
+                _lobby.ClearOnlineChat();
             }
 
             if (_service?.IsHost == true && _lobby?.Session != null)
@@ -257,6 +262,26 @@ namespace Ropoly.Multiplayer
         {
             if (!_service.IsHost || command == null)
             {
+                return;
+            }
+
+            if (command.Kind == OnlineMatchCommandKind.SendChatMessage)
+            {
+                if (_service.TryGetSeatIndex(senderClientId, out int chatSeat))
+                {
+                    string cleanMessage = GroupChatHistory.SanitizeMessage(command.StringValue);
+                    if (!string.IsNullOrEmpty(cleanMessage))
+                    {
+                        _lobby.ReceiveGroupChatMessage(chatSeat, cleanMessage);
+                        _service.BroadcastMatchEvent(new OnlineMatchEventData
+                        {
+                            Kind = OnlineMatchEventKind.ChatMessageReceived,
+                            IntValue = chatSeat,
+                            StringValue = cleanMessage
+                        });
+                    }
+                }
+
                 return;
             }
 
@@ -602,6 +627,9 @@ namespace Ropoly.Multiplayer
                             : _lobby.ActiveRules;
                         _lobby.ConfirmOwnerStartGame(finalRules, saveToPrefs: false);
                     }
+                    break;
+                case OnlineMatchEventKind.ChatMessageReceived:
+                    _lobby.ReceiveGroupChatMessage(matchEvent.IntValue, matchEvent.StringValue);
                     break;
                 case OnlineMatchEventKind.DiceRolled:
                     _dice.ApplyExternalDiceRoll(matchEvent.FirstDie, matchEvent.SecondDie);

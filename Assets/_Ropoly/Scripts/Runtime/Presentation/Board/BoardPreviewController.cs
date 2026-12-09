@@ -819,8 +819,9 @@ namespace Ropoly.Presentation.Board
                 out Color tableBg,
                 out _, out _, out _, out _, out _, out _, out _, out _, out _, out _, out _, out _, out _);
 
+            // Shift camera slightly left (x = 0.15) so the board sits centered between left drawers and right HUD.
             cam.transform.SetPositionAndRotation(
-                new Vector3(2.25f, 40.58f, -16.64f),
+                new Vector3(0.15f, 41.40f, -17.00f),
                 Quaternion.Euler(68f, 0f, 0f));
             cam.orthographic = false;
             cam.fieldOfView = 27f;
