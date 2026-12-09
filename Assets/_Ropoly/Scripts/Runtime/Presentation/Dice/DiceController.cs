@@ -499,7 +499,7 @@ namespace Ropoly.Presentation.Dice
                     {
                         TrySendExternalCommand(ExternalTurnAction.UseDetentionWaiver);
                     }
-                    else if (player.IsInDetention && player.Cash >= 50)
+                    else if (player.IsInDetention && player.Cash >= _lobby.Session.DetentionBailAmount)
                     {
                         TrySendExternalCommand(ExternalTurnAction.PayDetentionBail);
                     }
@@ -526,7 +526,7 @@ namespace Ropoly.Presentation.Dice
                         return;
                     }
 
-                    if (player.Cash >= 50 && ApplyExternalDetentionBail())
+                    if (player.Cash >= _lobby.Session.DetentionBailAmount && ApplyExternalDetentionBail())
                     {
                         return;
                     }
@@ -565,6 +565,19 @@ namespace Ropoly.Presentation.Dice
             }
 
             RefreshAwaitingRoll();
+        }
+
+        public void ShowPreGameWaiting(string ownerDisplayName, bool isOwner)
+        {
+            string owner = string.IsNullOrWhiteSpace(ownerDisplayName)
+                ? "PLAYER 1"
+                : ownerDisplayName.ToUpperInvariant();
+            _diceRoot.SetActive(false);
+            SetDecisionMode(false);
+            _primaryButton.interactable = false;
+            _primaryButtonLabel.text = isOwner ? "CONFIGURE RULES" : "WAITING FOR OWNER";
+            _turnLabel.text = "PRE-GAME SETUP";
+            _resultLabel.text = $"WAITING FOR THE OWNER ({owner}) TO START THE GAME";
         }
 
         public void ConfigureExternalAuthority(
@@ -771,17 +784,20 @@ namespace Ropoly.Presentation.Dice
                 return false;
             }
 
+            int bailAmount = _lobby.Session.DetentionBailAmount;
             PlayerState player = _lobby.Session.State.Players[
                 _lobby.Session.State.Turn.CurrentPlayerIndex];
             _lobby.RefreshMatchHud();
             RefreshAwaitingRoll();
-            _resultLabel.text = "PAID $50 BAIL • READY TO ROLL";
+            _resultLabel.text = $"PAID ${bailAmount} BAIL • READY TO ROLL";
             _boardPreview.SetStatusText(GameDialogCatalog.Format(
                 GameDialogKeys.DetentionPaidBail,
-                ("player", player.DisplayName)));
+                ("player", player.DisplayName),
+                ("amount", bailAmount)));
             _boardPreview.AddRoundReport(GameDialogCatalog.Format(
                 GameDialogKeys.ReportEscapedDetentionBail,
-                ("player", player.DisplayName)));
+                ("player", player.DisplayName),
+                ("amount", bailAmount)));
             return true;
         }
 
@@ -1821,14 +1837,16 @@ namespace Ropoly.Presentation.Dice
                         GameDialogKeys.DetentionWaiverOrDoubles,
                         ("player", player.DisplayName)));
                 }
-                else if (player.Cash >= 50)
+                else if (player.Cash >= _lobby.Session.DetentionBailAmount)
                 {
-                    _secondaryButtonLabel.text = "PAY $50 BAIL";
+                    int bailAmount = _lobby.Session.DetentionBailAmount;
+                    _secondaryButtonLabel.text = $"PAY ${bailAmount} BAIL";
                     _secondaryButton.interactable = true;
                     SetDecisionMode(true);
                     _boardPreview.SetStatusText(GameDialogCatalog.Format(
                         GameDialogKeys.DetentionBailOrDoubles,
-                        ("player", player.DisplayName)));
+                        ("player", player.DisplayName),
+                        ("amount", bailAmount)));
                 }
                 else
                 {

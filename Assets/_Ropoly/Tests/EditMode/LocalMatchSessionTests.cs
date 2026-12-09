@@ -719,5 +719,208 @@ namespace Ropoly.Tests.EditMode
                 return _values.Dequeue();
             }
         }
+
+        [Test]
+        public void DoubleStartLandingCash_AwardsDoubleSalaryOnExactLanding()
+        {
+            BoardSnapshot board = CreateSinglePropertyBoard(BoardTileKind.City, 100, new[] { 10 });
+            LocalMatchSession session = new LocalMatchSession(
+                2,
+                1500,
+                CreatureIds,
+                board,
+                passStartCash: 200,
+                doubleStartLandingCash: true);
+            session.TrySelectCreature(0, "pip");
+            session.TrySelectCreature(1, "bubu");
+            session.TryStartMatch();
+
+            // Board has 4 tiles: rolling 2 + 2 = 4 lands directly on Start (index 0) after 1 lap
+            Assert.That(session.TryRollDice(new FixedDiceRollSource(2, 2), out _), Is.True);
+            Assert.That(session.TryBeginMovement(out PlayerMovement movement), Is.True);
+
+            Assert.That(movement.DestinationIndex, Is.Zero);
+            Assert.That(movement.CashAward, Is.EqualTo(400));
+            Assert.That(session.State.Players[0].Cash, Is.EqualTo(1900));
+        }
+
+        [Test]
+        public void DoublesRollAgainDisabled_PreventsExtraRollOnDoubles()
+        {
+            LocalMatchSession session = new LocalMatchSession(
+                2,
+                1500,
+                CreatureIds,
+                doublesRollAgain: false);
+            session.TrySelectCreature(0, "pip");
+            session.TrySelectCreature(1, "bubu");
+            session.TryStartMatch();
+
+            Assert.That(session.TryRollDice(new FixedDiceRollSource(2, 2), out _), Is.True);
+            Assert.That(session.TryBeginMovement(out _), Is.True);
+            Assert.That(session.TryCompleteMovement(), Is.True);
+
+            Assert.That(session.State.Turn.CanRollAgain, Is.False);
+            Assert.That(session.TryRollDice(new FixedDiceRollSource(1, 3), out _), Is.False);
+        }
+
+        [Test]
+        public void ThreeDoublesToPrisonDisabled_DoesNotSendToDetention()
+        {
+            LocalMatchSession session = new LocalMatchSession(
+                2,
+                1500,
+                CreatureIds,
+                threeDoublesToPrison: false);
+            session.TrySelectCreature(0, "pip");
+            session.TrySelectCreature(1, "bubu");
+            session.TryStartMatch();
+
+            for (int i = 0; i < 3; i++)
+            {
+                Assert.That(session.TryRollDice(new FixedDiceRollSource(1, 1), out _), Is.True);
+                Assert.That(session.TryBeginMovement(out _), Is.True);
+                Assert.That(session.TryCompleteMovement(), Is.True);
+            }
+
+            Assert.That(session.State.Players[0].IsInDetention, Is.False);
+        }
+
+        [Test]
+        public void CustomDetentionBailAmount_ChargesConfiguredFeeAndBlocksRentWhenDisabled()
+        {
+            BoardSnapshot board = new BoardSnapshot(
+                schemaVersion: 1,
+                boardId: "prison-rule-test",
+                displayName: "Prison Rule Test",
+                countries: new CountrySnapshot[0],
+                cities: new[]
+                {
+                    new CitySnapshot("test-city", "Test City", 100, 50, 50, new[] { 20 }),
+                },
+                airports: new AirportSnapshot[0],
+                utilities: new UtilitySnapshot[0],
+                specialSpaces: new[]
+                {
+                    new SpecialSpaceSnapshot("start", "Start", SpecialSpaceKind.Start, string.Empty, 0),
+                    new SpecialSpaceSnapshot("go-prison", "GoToPrison", SpecialSpaceKind.GoToDetention, string.Empty, 0),
+                    new SpecialSpaceSnapshot("rest", "Rest", SpecialSpaceKind.Vacation, string.Empty, 0),
+                },
+                tiles: new[]
+                {
+                    new BoardTileSnapshot(0, BoardTileKind.Special, "start"),
+                    new BoardTileSnapshot(1, BoardTileKind.Special, "go-prison"),
+                    new BoardTileSnapshot(2, BoardTileKind.City, "test-city"),
+                    new BoardTileSnapshot(3, BoardTileKind.Special, "rest"),
+                });
+
+            LocalMatchSession session = new LocalMatchSession(
+                2,
+                1500,
+                CreatureIds,
+                board,
+                doublesRollAgain: false,
+                rentWhileInPrison: false,
+                detentionBailAmount: 100);
+            session.TrySelectCreature(0, "pip");
+            session.TrySelectCreature(1, "bubu");
+            session.TryStartMatch();
+
+            // Player 0 buys tile 2
+            PurchaseTileTwoForPlayerOne(session);
+            // Player 1 lands on rest (tile 3)
+            Assert.That(session.TryAdvanceTurn(), Is.True);
+            Assert.That(session.TryRollDice(new FixedDiceRollSource(1, 2), out _), Is.True);
+            Assert.That(session.TryBeginMovement(out _), Is.True);
+            Assert.That(session.TryCompleteMovement(), Is.True);
+            Assert.That(session.TryAdvanceTurn(), Is.True);
+
+            // Player 0 rolls 1+2 = 3 from tile 2 -> (2 + 3) % 4 = tile 1 (GoToDetention)
+            Assert.That(session.TryRollDice(new FixedDiceRollSource(1, 2), out _), Is.True);
+            Assert.That(session.TryBeginMovement(out _), Is.True);
+            Assert.That(session.TryCompleteMovement(), Is.True);
+            Assert.That(session.State.Players[0].IsInDetention, Is.True);
+            Assert.That(session.TryAdvanceTurn(), Is.True);
+
+            // Player 1 rolls 1+2 = 3 from tile 3 -> (3 + 3) % 4 = tile 2 while Player 0 is in prison and RentWhileInPrison == false
+            Assert.That(session.TryRollDice(new FixedDiceRollSource(1, 2), out _), Is.True);
+            Assert.That(session.TryBeginMovement(out _), Is.True);
+            Assert.That(session.TryCompleteMovement(), Is.True);
+            Assert.That(session.State.Turn.RentPayment, Is.Null);
+            Assert.That(session.State.Players[0].Cash, Is.EqualTo(1600));
+            Assert.That(session.TryAdvanceTurn(), Is.True);
+
+            // Player 0 pays configured $100 bail
+            Assert.That(session.TryPayDetentionBail(), Is.True);
+            Assert.That(session.State.Players[0].IsInDetention, Is.False);
+            Assert.That(session.State.Players[0].Cash, Is.EqualTo(1500)); // 1600 - 100 bail
+        }
+
+        [Test]
+        public void EvenBuildRuleDisabled_AllowsUpgradingOneCityUnevenly()
+        {
+            BoardSnapshot board = new BoardSnapshot(
+                schemaVersion: 1,
+                boardId: "even-build-test",
+                displayName: "Even Build Test",
+                countries: new[]
+                {
+                    new CountrySnapshot(
+                        "country-a",
+                        "Country A",
+                        2,
+                        10000,
+                        2024,
+                        "Test",
+                        "#FF0000",
+                        new[] { "city-1", "city-2" }),
+                },
+                cities: new[]
+                {
+                    new CitySnapshot("city-1", "City 1", 100, 50, 50, new[] { 10, 30, 90, 160, 250, 400 }),
+                    new CitySnapshot("city-2", "City 2", 100, 50, 50, new[] { 10, 30, 90, 160, 250, 400 }),
+                },
+                airports: new AirportSnapshot[0],
+                utilities: new UtilitySnapshot[0],
+                specialSpaces: new[]
+                {
+                    new SpecialSpaceSnapshot("start", "Start", SpecialSpaceKind.Start, string.Empty, 0),
+                },
+                tiles: new[]
+                {
+                    new BoardTileSnapshot(0, BoardTileKind.Special, "start"),
+                    new BoardTileSnapshot(1, BoardTileKind.City, "city-1"),
+                    new BoardTileSnapshot(2, BoardTileKind.City, "city-2"),
+                });
+
+            LocalMatchSession session = new LocalMatchSession(
+                2,
+                1500,
+                CreatureIds,
+                board,
+                evenBuildRule: false);
+            session.TrySelectCreature(0, "pip");
+            session.TrySelectCreature(1, "bubu");
+            session.TryStartMatch();
+
+            // Roll 1+1=2 to buy city-2
+            PurchaseTileTwoForPlayerOne(session);
+            // Next round wrap to tile 1 (city-1)
+            Assert.That(session.TryAdvanceTurn(), Is.True);
+            Assert.That(session.TryRollDice(new FixedDiceRollSource(1, 2), out _), Is.True);
+            Assert.That(session.TryBeginMovement(out _), Is.True);
+            Assert.That(session.TryCompleteMovement(), Is.True);
+            Assert.That(session.TryAdvanceTurn(), Is.True);
+
+            // Player 0 rolls 1+1 = 2 from tile 2 -> (2+2)%3 = tile 1 (city-1)
+            Assert.That(session.TryRollDice(new FixedDiceRollSource(1, 1), out _), Is.True);
+            Assert.That(session.TryBeginMovement(out _), Is.True);
+            Assert.That(session.TryCompleteMovement(), Is.True);
+            Assert.That(session.TryPurchaseCurrentProperty(), Is.EqualTo(PropertyPurchaseResult.Success));
+
+            // Upgrade tile 1 twice without upgrading tile 2
+            Assert.That(session.TryUpgradeProperty(1), Is.EqualTo(PropertyUpgradeResult.Success));
+            Assert.That(session.TryUpgradeProperty(1), Is.EqualTo(PropertyUpgradeResult.Success));
+        }
     }
 }

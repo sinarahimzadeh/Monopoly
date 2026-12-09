@@ -23,6 +23,12 @@ namespace Ropoly.Infrastructure.Content
         public bool vacationRewardEnabled = false;
         public int vacationReward = 0;
         public int auctionBidTimeoutSeconds = 15;
+        public bool doublesRollAgain = true;
+        public bool threeDoublesToPrison = true;
+        public bool doubleStartLandingCash = false;
+        public bool evenBuildRule = true;
+        public bool rentWhileInPrison = true;
+        public int detentionBailAmount = 50;
 
         public static GameRulesetData FromSnapshot(GameRulesetSnapshot snapshot)
         {
@@ -46,7 +52,13 @@ namespace Ropoly.Infrastructure.Content
                 fullSetRentMultiplier = snapshot.FullSetRentMultiplier,
                 vacationRewardEnabled = snapshot.VacationRewardEnabled,
                 vacationReward = snapshot.VacationReward,
-                auctionBidTimeoutSeconds = snapshot.AuctionBidTimeoutSeconds
+                auctionBidTimeoutSeconds = snapshot.AuctionBidTimeoutSeconds,
+                doublesRollAgain = snapshot.DoublesRollAgain,
+                threeDoublesToPrison = snapshot.ThreeDoublesToPrison,
+                doubleStartLandingCash = snapshot.DoubleStartLandingCash,
+                evenBuildRule = snapshot.EvenBuildRule,
+                rentWhileInPrison = snapshot.RentWhileInPrison,
+                detentionBailAmount = snapshot.DetentionBailAmount
             };
         }
 
@@ -66,7 +78,13 @@ namespace Ropoly.Infrastructure.Content
                 Mathf.Clamp(fullSetRentMultiplier, 1, 5),
                 vacationRewardEnabled,
                 vacationReward,
-                auctionBidTimeoutSeconds > 0 ? auctionBidTimeoutSeconds : 15);
+                auctionBidTimeoutSeconds > 0 ? auctionBidTimeoutSeconds : 15,
+                doublesRollAgain,
+                threeDoublesToPrison,
+                doubleStartLandingCash,
+                evenBuildRule,
+                rentWhileInPrison,
+                detentionBailAmount > 0 ? detentionBailAmount : 50);
         }
 
         public string ToJson()

@@ -34,6 +34,12 @@ namespace Ropoly.Core.Match
         private readonly Dictionary<string, CardDeck> _cardDecks;
         private readonly bool _vacationRewardEnabled;
         private readonly int _baseVacationReward;
+        private readonly bool _doublesRollAgain;
+        private readonly bool _threeDoublesToPrison;
+        private readonly bool _doubleStartLandingCash;
+        private readonly bool _evenBuildRule;
+        private readonly bool _rentWhileInPrison;
+        private readonly int _detentionBailAmount;
         private int _vacationPool;
 
         public LocalMatchSession(
@@ -51,7 +57,13 @@ namespace Ropoly.Core.Match
             int vacationReward = 0,
             IReadOnlyDictionary<string, CardDeck> cardDecks = null,
             bool auctionsEnabled = false,
-            int auctionBidTimeoutSeconds = 15)
+            int auctionBidTimeoutSeconds = 15,
+            bool doublesRollAgain = true,
+            bool threeDoublesToPrison = true,
+            bool doubleStartLandingCash = false,
+            bool evenBuildRule = true,
+            bool rentWhileInPrison = true,
+            int detentionBailAmount = 50)
             : this(
                 playerCount,
                 startingCash,
@@ -68,7 +80,13 @@ namespace Ropoly.Core.Match
                 vacationReward,
                 cardDecks,
                 auctionsEnabled,
-                auctionBidTimeoutSeconds)
+                auctionBidTimeoutSeconds,
+                doublesRollAgain,
+                threeDoublesToPrison,
+                doubleStartLandingCash,
+                evenBuildRule,
+                rentWhileInPrison,
+                detentionBailAmount)
         {
         }
 
@@ -87,7 +105,13 @@ namespace Ropoly.Core.Match
             int vacationReward = 0,
             IReadOnlyDictionary<string, CardDeck> cardDecks = null,
             bool auctionsEnabled = false,
-            int auctionBidTimeoutSeconds = 15)
+            int auctionBidTimeoutSeconds = 15,
+            bool doublesRollAgain = true,
+            bool threeDoublesToPrison = true,
+            bool doubleStartLandingCash = false,
+            bool evenBuildRule = true,
+            bool rentWhileInPrison = true,
+            int detentionBailAmount = 50)
             : this(
                 playerCount,
                 startingCash,
@@ -104,7 +128,13 @@ namespace Ropoly.Core.Match
                 vacationReward,
                 cardDecks,
                 auctionsEnabled,
-                auctionBidTimeoutSeconds)
+                auctionBidTimeoutSeconds,
+                doublesRollAgain,
+                threeDoublesToPrison,
+                doubleStartLandingCash,
+                evenBuildRule,
+                rentWhileInPrison,
+                detentionBailAmount)
         {
         }
 
@@ -124,7 +154,13 @@ namespace Ropoly.Core.Match
             int vacationReward,
             IReadOnlyDictionary<string, CardDeck> cardDecks,
             bool auctionsEnabled,
-            int auctionBidTimeoutSeconds)
+            int auctionBidTimeoutSeconds,
+            bool doublesRollAgain,
+            bool threeDoublesToPrison,
+            bool doubleStartLandingCash,
+            bool evenBuildRule,
+            bool rentWhileInPrison,
+            int detentionBailAmount)
         {
             if (playerCount < MinimumPlayers || playerCount > MaximumPlayers)
             {
@@ -183,6 +219,12 @@ namespace Ropoly.Core.Match
             _auctionBidTimeoutSeconds = auctionBidTimeoutSeconds > 0 ? auctionBidTimeoutSeconds : 15;
             _vacationRewardEnabled = vacationRewardEnabled;
             _baseVacationReward = Math.Max(0, vacationReward);
+            _doublesRollAgain = doublesRollAgain;
+            _threeDoublesToPrison = threeDoublesToPrison;
+            _doubleStartLandingCash = doubleStartLandingCash;
+            _evenBuildRule = evenBuildRule;
+            _rentWhileInPrison = rentWhileInPrison;
+            _detentionBailAmount = detentionBailAmount > 0 ? detentionBailAmount : 50;
             _vacationPool = _baseVacationReward;
 
             if (cardDecks != null)
@@ -272,6 +314,12 @@ namespace Ropoly.Core.Match
         public int FullSetRentMultiplier => _fullSetRentMultiplier;
         public bool AuctionsEnabled => _auctionsEnabled;
         public int AuctionBidTimeoutSeconds => _auctionBidTimeoutSeconds;
+        public bool DoublesRollAgain => _doublesRollAgain;
+        public bool ThreeDoublesToPrison => _threeDoublesToPrison;
+        public bool DoubleStartLandingCash => _doubleStartLandingCash;
+        public bool EvenBuildRule => _evenBuildRule;
+        public bool RentWhileInPrison => _rentWhileInPrison;
+        public int DetentionBailAmount => _detentionBailAmount;
         public PropertyAuctionState ActiveAuction { get; private set; }
 
         public TimeSpan? CurrentTurnRemainingTime => State.Turn?.GetRemainingTime(_clock.UtcNow);
@@ -425,7 +473,7 @@ namespace Ropoly.Core.Match
             }
 
             State.Phase = MatchPhase.InProgress;
-            State.Turn = new TurnState(currentPlayerIndex: 0);
+            State.Turn = new TurnState(currentPlayerIndex: 0, allowDoublesExtraRoll: _doublesRollAgain);
             ResetTurnDeadline();
             return true;
         }
@@ -445,7 +493,7 @@ namespace Ropoly.Core.Match
                 return false;
             }
 
-            const int bailCost = 50;
+            int bailCost = _detentionBailAmount;
             if (!player.TrySpendCash(bailCost))
             {
                 return false;
@@ -562,7 +610,7 @@ namespace Ropoly.Core.Match
                     }
                     else
                     {
-                        const int forcedBailAmount = 50;
+                        int forcedBailAmount = _detentionBailAmount;
                         if (player.TrySpendCash(forcedBailAmount))
                         {
                             if (_vacationRewardEnabled)
@@ -592,7 +640,7 @@ namespace Ropoly.Core.Match
                 if (roll.IsDouble)
                 {
                     State.Turn.ConsecutiveDoublesCount++;
-                    if (State.Turn.ConsecutiveDoublesCount >= 3)
+                    if (_threeDoublesToPrison && State.Turn.ConsecutiveDoublesCount >= 3)
                     {
                         SendPlayerToDetention(currentPlayerIndex);
                         State.Turn.ConsecutiveDoublesCount = 0;
@@ -652,6 +700,10 @@ namespace Ropoly.Core.Match
             int completedLaps = absoluteDestination / _boardTileCount;
             int destinationIndex = absoluteDestination % _boardTileCount;
             int cashAward = checked(completedLaps * _passStartCash);
+            if (_doubleStartLandingCash && destinationIndex == 0 && completedLaps > 0)
+            {
+                cashAward = checked(cashAward + _passStartCash);
+            }
 
             player.MoveTo(destinationIndex);
             player.AddCash(cashAward);
@@ -1768,13 +1820,16 @@ namespace Ropoly.Core.Match
                 return false;
             }
 
-            List<PropertyState> sisters = _propertiesByCountryId[property.CountryId];
-            foreach (PropertyState sister in sisters)
+            if (_evenBuildRule)
             {
-                if (sister.TileIndex != property.TileIndex && sister.UpgradeLevel < property.UpgradeLevel)
+                List<PropertyState> sisters = _propertiesByCountryId[property.CountryId];
+                foreach (PropertyState sister in sisters)
                 {
-                    result = PropertyUpgradeResult.EvenBuildRuleViolation;
-                    return false;
+                    if (sister.TileIndex != property.TileIndex && sister.UpgradeLevel < property.UpgradeLevel)
+                    {
+                        result = PropertyUpgradeResult.EvenBuildRuleViolation;
+                        return false;
+                    }
                 }
             }
 
@@ -1845,7 +1900,8 @@ namespace Ropoly.Core.Match
                 return false;
             }
 
-            if (_propertiesByCountryId.TryGetValue(property.CountryId, out List<PropertyState> sisters))
+            if (_evenBuildRule &&
+                _propertiesByCountryId.TryGetValue(property.CountryId, out List<PropertyState> sisters))
             {
                 foreach (PropertyState sister in sisters)
                 {
@@ -1968,6 +2024,14 @@ namespace Ropoly.Core.Match
         {
             int payerPlayerIndex = State.Turn.CurrentPlayerIndex;
             int ownerPlayerIndex = property.OwnerPlayerIndex;
+            if (!_rentWhileInPrison &&
+                ownerPlayerIndex >= 0 &&
+                ownerPlayerIndex < State.Players.Count &&
+                State.Players[ownerPlayerIndex].IsInDetention)
+            {
+                State.Turn.CompleteLanding();
+                return;
+            }
             int sameKindOwnedCount = CountOwnedProperties(ownerPlayerIndex, property.Kind);
             bool isFullCountrySetUnmortgaged =
                 property.Kind == BoardTileKind.City &&
@@ -2180,7 +2244,10 @@ namespace Ropoly.Core.Match
                     {
                         if (destination < player.BoardPosition || destination == 0)
                         {
-                            player.AddCash(_passStartCash);
+                            int startAward = (_doubleStartLandingCash && destination == 0)
+                                ? checked(_passStartCash * 2)
+                                : _passStartCash;
+                            player.AddCash(startAward);
                         }
                     }
 

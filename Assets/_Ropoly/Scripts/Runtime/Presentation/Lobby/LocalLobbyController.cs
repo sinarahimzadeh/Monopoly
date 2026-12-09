@@ -70,10 +70,14 @@ namespace Ropoly.Presentation.Lobby
             new CreatureTokenView[LocalMatchSession.MaximumPlayers];
 
         private GameRulesetSnapshot _activeRules;
+        private bool _isPreGameSetup;
+        private bool _isPreGameOwner = true;
+        private string _preGameOwnerName = "PLAYER 1";
         private Button _rulesButton;
         private Button _addBotButton;
         private Button _removeBotButton;
         private GameSettingsDialogView _settingsDialog;
+        private Button _settingsHeaderButton;
         private Button _boardThemeButton;
         private BoardThemeDialogView _boardThemeDialog;
 
@@ -93,6 +97,8 @@ namespace Ropoly.Presentation.Lobby
         private Transform _myPropertiesContent;
         private TMP_Text _myPropertiesEmptyText;
         private Dice.DiceController _cachedDiceController;
+
+        public bool IsPreGameSetup => _isPreGameSetup;
 
         public bool IsAnySettingsModalOpen =>
             (_boardThemeDialog != null && _boardThemeDialog.IsOpen) ||
@@ -135,30 +141,8 @@ namespace Ropoly.Presentation.Lobby
                 return;
             }
 
-            List<string> creatureIds = new List<string>(_creatureRoster.Creatures.Count);
-            foreach (CreatureDefinition creature in _creatureRoster.Creatures)
-            {
-                creatureIds.Add(creature.CreatureId);
-            }
-
-            var rules = ActiveRules;
-            var board = _boardPreview.BoardDefinition.CreateSnapshot();
-            _session = new LocalMatchSession(
-                rules.PlayerCount,
-                rules.StartingCash,
-                creatureIds,
-                board,
-                rules.PassStartCash,
-                rules.MortgageEnabled,
-                rules.TurnDurationSeconds,
-                rules.DisconnectGraceSeconds,
-                clock: null,
-                rules.FullSetRentMultiplier,
-                rules.VacationRewardEnabled,
-                rules.VacationReward,
-                cardDecks: null,
-                rules.AuctionsEnabled,
-                rules.AuctionBidTimeoutSeconds);
+            List<string> creatureIds = BuildRosterCreatureIds();
+            _session = CreateLocalSession(ActiveRules.PlayerCount, ActiveRules, creatureIds);
             BindInterface();
             EnsureRulesButton();
             StyleGameInterface();
@@ -229,6 +213,13 @@ namespace Ropoly.Presentation.Lobby
                 _activePlayerIndex,
                 0,
                 _session.State.Players.Count - 1);
+            if (_activeRules != null && _activeRules.PlayerCount != _session.State.Players.Count)
+            {
+                GameRulesetData updated = GameRulesetData.FromSnapshot(_activeRules);
+                updated.playerCount = _session.State.Players.Count;
+                ActiveRules = updated.ToSnapshot();
+            }
+
             RefreshInterface();
         }
 
@@ -287,6 +278,24 @@ namespace Ropoly.Presentation.Lobby
             return string.Empty;
         }
 
+        public void EnterPreGameSetup()
+        {
+            if (_session == null || !_session.CanStart)
+            {
+                RefreshInterface();
+                return;
+            }
+
+            _isPreGameSetup = true;
+            _isPreGameOwner = true;
+            _preGameOwnerName = _session.State.Players.Count > 0
+                ? _session.State.Players[0].DisplayName
+                : "PLAYER 1";
+
+            EnterPreGameBoardScreen();
+            OpenPreGameSettingsForLocalOwner();
+        }
+
         public void StartMatch()
         {
             if (_session == null || !_session.TryStartMatch())
@@ -295,7 +304,19 @@ namespace Ropoly.Presentation.Lobby
                 return;
             }
 
+            _isPreGameSetup = false;
+            ClearSpawnedTokens();
             SpawnSelectedCreatures();
+            if (_settingsDialog != null && _settingsDialog.IsOpen)
+            {
+                _settingsDialog.Hide();
+            }
+
+            if (_boardThemeDialog != null && _boardThemeDialog.IsOpen)
+            {
+                _boardThemeDialog.Hide();
+            }
+
             _lobbyOverlay.SetActive(false);
             _matchHudPanel.SetActive(true);
             if (_myPropertiesPanel != null)
@@ -310,13 +331,15 @@ namespace Ropoly.Presentation.Lobby
 
         /// <summary>
         /// Builds the same match used by local play from an authoritative online lobby snapshot.
-        /// The multiplayer layer supplies the ordered creature ids; all rules and visuals remain
-        /// owned by this scene controller.
+        /// When startImmediately is false, enters Pre-Game Board Setup with the Settings drawer open.
         /// </summary>
         public bool StartOnlineMatch(
             IReadOnlyList<string> creatureIds,
             GameRulesetSnapshot authoritativeRules = null,
-            IReadOnlyList<bool> botFlags = null)
+            IReadOnlyList<bool> botFlags = null,
+            bool startImmediately = true,
+            bool isOnlineHost = true,
+            string ownerName = null)
         {
             if (creatureIds == null ||
                 creatureIds.Count < LocalMatchSession.MinimumPlayers ||
@@ -330,30 +353,7 @@ namespace Ropoly.Presentation.Lobby
                 _activeRules = authoritativeRules;
             }
 
-            var rules = ActiveRules;
-            var board = _boardPreview.BoardDefinition.CreateSnapshot();
-            List<string> rosterIds = new List<string>(_creatureRoster.Creatures.Count);
-            foreach (CreatureDefinition creature in _creatureRoster.Creatures)
-            {
-                rosterIds.Add(creature.CreatureId);
-            }
-
-            _session = new LocalMatchSession(
-                creatureIds.Count,
-                rules.StartingCash,
-                rosterIds,
-                board,
-                rules.PassStartCash,
-                rules.MortgageEnabled,
-                rules.TurnDurationSeconds,
-                rules.DisconnectGraceSeconds,
-                clock: null,
-                rules.FullSetRentMultiplier,
-                rules.VacationRewardEnabled,
-                rules.VacationReward,
-                cardDecks: null,
-                rules.AuctionsEnabled,
-                rules.AuctionBidTimeoutSeconds);
+            _session = CreateLocalSession(creatureIds.Count, ActiveRules);
             BindInterface();
 
             for (int index = 0; index < creatureIds.Count; index++)
@@ -373,8 +373,124 @@ namespace Ropoly.Presentation.Lobby
 
             _activePlayerIndex = 0;
             SetMatchHudTitle("ONLINE MATCH");
+            if (startImmediately)
+            {
+                StartMatch();
+                return _session.State.Phase == MatchPhase.InProgress;
+            }
+
+            _isPreGameSetup = true;
+            _isPreGameOwner = isOnlineHost;
+            _preGameOwnerName = !string.IsNullOrWhiteSpace(ownerName)
+                ? ownerName
+                : (_session.State.Players.Count > 0 ? _session.State.Players[0].DisplayName : "PLAYER 1");
+            EnterPreGameBoardScreen();
+            return true;
+        }
+
+        private void EnterPreGameBoardScreen()
+        {
+            if (_boardThemeDialog != null && _boardThemeDialog.IsOpen)
+            {
+                _boardThemeDialog.Hide();
+            }
+
+            ClearSpawnedTokens();
+            SpawnSelectedCreatures();
+            _lobbyOverlay.SetActive(false);
+            _matchHudPanel.SetActive(true);
+            if (_myPropertiesPanel != null)
+            {
+                _myPropertiesPanel.SetActive(true);
+            }
+
+            _boardPreview.ClearRoundReport();
+            RefreshMatchHud();
+            ShowPreGameWaitingStatus();
+        }
+
+        public void ShowPreGameWaitingStatus()
+        {
+            string owner = string.IsNullOrWhiteSpace(_preGameOwnerName)
+                ? "PLAYER 1"
+                : _preGameOwnerName.ToUpperInvariant();
+            _boardPreview?.SetStatusText($"WAITING FOR THE OWNER ({owner}) TO START THE GAME");
+            GetDiceController()?.ShowPreGameWaiting(owner, _isPreGameOwner);
+        }
+
+        public void ApplyPreGameRulesSnapshot(
+            GameRulesetSnapshot rules,
+            bool saveToPrefs = true,
+            bool respawnTokens = false)
+        {
+            if (rules == null || _session == null || _session.State.Phase != MatchPhase.Lobby)
+            {
+                return;
+            }
+
+            if (saveToPrefs)
+            {
+                ActiveRules = rules;
+            }
+            else
+            {
+                _activeRules = rules;
+            }
+
+            RebuildLobbySession(rules, respawnTokens);
+            _settingsDialog?.UpdateLiveSnapshot(rules);
+            ShowPreGameWaitingStatus();
+        }
+
+        public void ConfirmOwnerStartGame(GameRulesetSnapshot finalRules, bool saveToPrefs = true)
+        {
+            if (_session == null)
+            {
+                return;
+            }
+
+            if (finalRules != null)
+            {
+                if (saveToPrefs)
+                {
+                    ActiveRules = finalRules;
+                }
+                else
+                {
+                    _activeRules = finalRules;
+                }
+
+                if (_session.State.Phase == MatchPhase.Lobby)
+                {
+                    RebuildLobbySession(finalRules, respawnTokens: false);
+                }
+            }
+
             StartMatch();
-            return _session.State.Phase == MatchPhase.InProgress;
+        }
+
+        public GameSettingsDialogView EnsureSettingsDialog()
+        {
+            if (_settingsDialog == null)
+            {
+                Transform canvasTransform = _matchHudPanel != null
+                    ? _matchHudPanel.transform.parent
+                    : (_lobbyOverlay != null ? _lobbyOverlay.transform.parent : null);
+                _settingsDialog = GameSettingsDialogView.Install(canvasTransform);
+            }
+
+            return _settingsDialog;
+        }
+
+        private void OpenPreGameSettingsForLocalOwner()
+        {
+            EnsureSettingsDialog()?.OpenPreGameSetup(
+                ActiveRules,
+                isOwner: true,
+                ownerName: _preGameOwnerName,
+                allowPlayerCountEdit: true,
+                onRuleChanged: updatedRules => ApplyPreGameRulesSnapshot(updatedRules, saveToPrefs: true, respawnTokens: true),
+                onStartGame: finalRules => ConfirmOwnerStartGame(finalRules, saveToPrefs: true));
         }
 
         private void SetMatchHudTitle(string titleText)
@@ -588,7 +704,7 @@ namespace Ropoly.Presentation.Lobby
                             backLabel.fontSize = 13f;
                         }
 
-                        EnsureBoardThemeButton(header, backButtonTransform.gameObject, backRect);
+                        EnsureHeaderButtons(header, backButtonTransform.gameObject, backRect);
                     }
                 }
             }
@@ -909,20 +1025,53 @@ namespace Ropoly.Presentation.Lobby
 
         public void OpenSettingsDialog()
         {
-            if (_settingsDialog == null)
+            if (_boardThemeDialog != null && _boardThemeDialog.IsOpen)
             {
-                _settingsDialog = GameSettingsDialogView.Install(_lobbyOverlay.transform.parent);
+                _boardThemeDialog.Hide();
             }
 
-            _settingsDialog.Open(ActiveRules, isReadOnly: false, onSave: updatedRules =>
+            EnsureSettingsDialog();
+            if (_isPreGameSetup)
             {
-                ActiveRules = updatedRules;
-                RebuildLobbySession(updatedRules);
-            });
+                if (_isPreGameOwner && _lobbyOverlay != null && !_lobbyOverlay.activeSelf &&
+                    _session != null && _session.State.Phase == MatchPhase.Lobby &&
+                    (_settingsDialog == null || !_settingsDialog.IsOpen))
+                {
+                    OpenPreGameSettingsForLocalOwner();
+                }
+
+                _settingsDialog?.transform.SetAsLastSibling();
+                return;
+            }
+
+            bool isEditable = _session != null && _session.State.Phase == MatchPhase.Lobby;
+            string lockNotice = isEditable
+                ? null
+                : "MATCH IN PROGRESS  •  ONLY OWNER CAN EDIT BEFORE START";
+            _settingsDialog?.Open(
+                ActiveRules,
+                isReadOnly: !isEditable,
+                onSave: updatedRules =>
+                {
+                    if (_session == null || _session.State.Phase != MatchPhase.Lobby)
+                    {
+                        return;
+                    }
+
+                    ActiveRules = updatedRules;
+                    RebuildLobbySession(updatedRules);
+                },
+                readOnlyNotice: lockNotice,
+                allowPlayerCountEdit: true);
         }
 
         public void OpenBoardThemeDialog()
         {
+            if (_settingsDialog != null && _settingsDialog.IsOpen)
+            {
+                _settingsDialog.Hide();
+            }
+
             if (_boardPreview == null)
             {
                 _boardPreview = UnityEngine.Object.FindFirstObjectByType<BoardPreviewController>();
@@ -946,40 +1095,75 @@ namespace Ropoly.Presentation.Lobby
             _boardThemeDialog?.Open();
         }
 
-        private void EnsureBoardThemeButton(Transform header, GameObject templateButton, RectTransform backRect)
+        private void EnsureHeaderButtons(Transform header, GameObject templateButton, RectTransform backRect)
         {
-            if (_boardThemeButton != null || header == null || backRect == null)
+            if (header == null || backRect == null)
             {
                 return;
             }
 
+            if (_boardThemeButton == null)
+            {
+                _boardThemeButton = CreateHeaderPillButton(
+                    header,
+                    "BoardThemeButton",
+                    "BOARD THEME",
+                    templateButton,
+                    backRect,
+                    156f,
+                    OpenBoardThemeDialog);
+            }
+
+            if (_settingsHeaderButton == null && _boardThemeButton != null)
+            {
+                RectTransform themeRect = _boardThemeButton.GetComponent<RectTransform>();
+                _settingsHeaderButton = CreateHeaderPillButton(
+                    header,
+                    "SettingsHeaderButton",
+                    "SETTINGS",
+                    templateButton,
+                    themeRect,
+                    132f,
+                    OpenSettingsDialog);
+            }
+        }
+
+        private Button CreateHeaderPillButton(
+            Transform header,
+            string objectName,
+            string buttonText,
+            GameObject templateButton,
+            RectTransform rightNeighborRect,
+            float buttonWidth,
+            UnityEngine.Events.UnityAction onClick)
+        {
             // Build from scratch instead of cloning BackToMenuButton, which carries
             // SceneNavigationButton and a serialized persistent MainMenu click listener.
-            GameObject themeObj = new GameObject(
-                "BoardThemeButton",
+            GameObject buttonObj = new GameObject(
+                objectName,
                 typeof(RectTransform),
                 typeof(CanvasRenderer),
                 typeof(Image),
                 typeof(Button));
-            themeObj.transform.SetParent(header, false);
+            buttonObj.transform.SetParent(header, false);
 
-            const float buttonWidth = 156f;
             const float gap = 12f;
-            RectTransform themeRect = themeObj.GetComponent<RectTransform>();
-            themeRect.anchorMin = backRect.anchorMin;
-            themeRect.anchorMax = backRect.anchorMax;
-            themeRect.pivot = backRect.pivot;
-            themeRect.sizeDelta = new Vector2(buttonWidth, backRect.sizeDelta.y);
-            float leftEdgeOfBack = backRect.anchoredPosition.x - (backRect.pivot.x * backRect.sizeDelta.x);
-            float themeX = leftEdgeOfBack - gap - ((1f - themeRect.pivot.x) * buttonWidth);
-            themeRect.anchoredPosition = new Vector2(themeX, backRect.anchoredPosition.y);
+            RectTransform buttonRect = buttonObj.GetComponent<RectTransform>();
+            buttonRect.anchorMin = rightNeighborRect.anchorMin;
+            buttonRect.anchorMax = rightNeighborRect.anchorMax;
+            buttonRect.pivot = rightNeighborRect.pivot;
+            buttonRect.sizeDelta = new Vector2(buttonWidth, rightNeighborRect.sizeDelta.y);
+            float leftEdgeOfNeighbor =
+                rightNeighborRect.anchoredPosition.x - (rightNeighborRect.pivot.x * rightNeighborRect.sizeDelta.x);
+            float posX = leftEdgeOfNeighbor - gap - ((1f - buttonRect.pivot.x) * buttonWidth);
+            buttonRect.anchoredPosition = new Vector2(posX, rightNeighborRect.anchoredPosition.y);
 
-            _boardThemeButton = themeObj.GetComponent<Button>();
-            _boardThemeButton.onClick.AddListener(OpenBoardThemeDialog);
-            RopolyUiTheme.ApplyButton(_boardThemeButton, RopolyUiTheme.SecondaryActionColor, usePill: true);
+            Button button = buttonObj.GetComponent<Button>();
+            button.onClick.AddListener(onClick);
+            RopolyUiTheme.ApplyButton(button, RopolyUiTheme.SecondaryActionColor, usePill: true);
 
             GameObject labelObj = new GameObject("Label", typeof(RectTransform), typeof(TextMeshProUGUI));
-            labelObj.transform.SetParent(themeObj.transform, false);
+            labelObj.transform.SetParent(buttonObj.transform, false);
             RectTransform labelRect = labelObj.GetComponent<RectTransform>();
             labelRect.anchorMin = Vector2.zero;
             labelRect.anchorMax = Vector2.one;
@@ -997,41 +1181,38 @@ namespace Ropoly.Presentation.Lobby
                 label.font = _selectionPrompt.font;
             }
 
-            label.text = "BOARD THEME";
+            label.text = buttonText;
+            label.enableAutoSizing = false;
             label.fontSize = 13f;
             label.fontStyle = FontStyles.Bold;
             label.alignment = TextAlignmentOptions.Center;
             label.color = Color.white;
             label.raycastTarget = false;
+            return button;
         }
 
-        private void RebuildLobbySession(GameRulesetSnapshot rules)
+        private List<string> BuildRosterCreatureIds()
         {
-            if (_session == null)
-            {
-                return;
-            }
-
-            int currentCount = _session.State.Players.Count;
-            string[] currentCreatures = new string[currentCount];
-            bool[] currentBots = new bool[currentCount];
-            for (int i = 0; i < currentCount; i++)
-            {
-                currentCreatures[i] = _session.State.Players[i].CreatureId;
-                currentBots[i] = _session.State.Players[i].IsBot;
-            }
-
-            var board = _boardPreview.BoardDefinition.CreateSnapshot();
             List<string> rosterIds = new List<string>(_creatureRoster.Creatures.Count);
             foreach (CreatureDefinition creature in _creatureRoster.Creatures)
             {
                 rosterIds.Add(creature.CreatureId);
             }
 
-            _session = new LocalMatchSession(
-                currentCount,
+            return rosterIds;
+        }
+
+        private LocalMatchSession CreateLocalSession(
+            int playerCount,
+            GameRulesetSnapshot rules,
+            IReadOnlyList<string> rosterIds = null)
+        {
+            var board = _boardPreview.BoardDefinition.CreateSnapshot();
+            IReadOnlyList<string> creatures = rosterIds ?? BuildRosterCreatureIds();
+            return new LocalMatchSession(
+                playerCount,
                 rules.StartingCash,
-                rosterIds,
+                creatures,
                 board,
                 rules.PassStartCash,
                 rules.MortgageEnabled,
@@ -1043,10 +1224,40 @@ namespace Ropoly.Presentation.Lobby
                 rules.VacationReward,
                 cardDecks: null,
                 rules.AuctionsEnabled,
-                rules.AuctionBidTimeoutSeconds);
+                rules.AuctionBidTimeoutSeconds,
+                rules.DoublesRollAgain,
+                rules.ThreeDoublesToPrison,
+                rules.DoubleStartLandingCash,
+                rules.EvenBuildRule,
+                rules.RentWhileInPrison,
+                rules.DetentionBailAmount);
+        }
+
+        private void RebuildLobbySession(GameRulesetSnapshot rules, bool respawnTokens = false)
+        {
+            if (_session == null)
+            {
+                return;
+            }
+
+            int previousCount = _session.State.Players.Count;
+            string[] currentCreatures = new string[previousCount];
+            bool[] currentBots = new bool[previousCount];
+            for (int i = 0; i < previousCount; i++)
+            {
+                currentCreatures[i] = _session.State.Players[i].CreatureId;
+                currentBots[i] = _session.State.Players[i].IsBot;
+            }
+
+            int targetCount = Math.Clamp(
+                rules.PlayerCount,
+                LocalMatchSession.MinimumPlayers,
+                LocalMatchSession.MaximumPlayers);
+            _session = CreateLocalSession(targetCount, rules);
             BindInterface();
 
-            for (int i = 0; i < currentCount; i++)
+            int copyCount = Math.Min(previousCount, targetCount);
+            for (int i = 0; i < copyCount; i++)
             {
                 if (currentBots[i])
                 {
@@ -1059,7 +1270,25 @@ namespace Ropoly.Presentation.Lobby
                 }
             }
 
+            // Fill newly added seats when raising player count during board setup.
+            for (int i = copyCount; i < targetCount; i++)
+            {
+                string freeCreature = FindFirstAvailableCreatureId(i);
+                if (!string.IsNullOrEmpty(freeCreature))
+                {
+                    _session.TrySelectCreature(i, freeCreature);
+                }
+            }
+
+            _activePlayerIndex = Mathf.Clamp(_activePlayerIndex, 0, targetCount - 1);
             RefreshInterface();
+            RefreshMatchHud();
+
+            if (respawnTokens && targetCount != previousCount)
+            {
+                ClearSpawnedTokens();
+                SpawnSelectedCreatures();
+            }
         }
 
         private bool ValidateConfiguration()
@@ -1112,7 +1341,7 @@ namespace Ropoly.Presentation.Lobby
             }
 
             _startButton.onClick.RemoveAllListeners();
-            _startButton.onClick.AddListener(StartMatch);
+            _startButton.onClick.AddListener(EnterPreGameSetup);
         }
 
         private void RefreshInterface()
@@ -1725,30 +1954,7 @@ namespace Ropoly.Presentation.Lobby
 
             ClearSpawnedTokens();
 
-            var rules = ActiveRules;
-            var board = _boardPreview.BoardDefinition.CreateSnapshot();
-            List<string> rosterIds = new List<string>(_creatureRoster.Creatures.Count);
-            foreach (CreatureDefinition creature in _creatureRoster.Creatures)
-            {
-                rosterIds.Add(creature.CreatureId);
-            }
-
-            _session = new LocalMatchSession(
-                chosenCreatures.Length,
-                rules.StartingCash,
-                rosterIds,
-                board,
-                rules.PassStartCash,
-                rules.MortgageEnabled,
-                rules.TurnDurationSeconds,
-                rules.DisconnectGraceSeconds,
-                clock: null,
-                rules.FullSetRentMultiplier,
-                rules.VacationRewardEnabled,
-                rules.VacationReward,
-                cardDecks: null,
-                rules.AuctionsEnabled,
-                rules.AuctionBidTimeoutSeconds);
+            _session = CreateLocalSession(chosenCreatures.Length, ActiveRules);
 
             for (int i = 0; i < chosenCreatures.Length; i++)
             {
@@ -1764,8 +1970,19 @@ namespace Ropoly.Presentation.Lobby
             }
 
             _session.TryStartMatch();
+            _isPreGameSetup = false;
 
             SpawnSelectedCreatures();
+            if (_settingsDialog != null && _settingsDialog.IsOpen)
+            {
+                _settingsDialog.Hide();
+            }
+
+            if (_boardThemeDialog != null && _boardThemeDialog.IsOpen)
+            {
+                _boardThemeDialog.Hide();
+            }
+
             _lobbyOverlay.SetActive(false);
             _matchHudPanel.SetActive(true);
             if (_myPropertiesPanel != null)
@@ -1792,31 +2009,14 @@ namespace Ropoly.Presentation.Lobby
             }
 
             ClearSpawnedTokens();
-
-            var rules = ActiveRules;
-            var board = _boardPreview.BoardDefinition.CreateSnapshot();
-            List<string> rosterIds = new List<string>(_creatureRoster.Creatures.Count);
-            foreach (CreatureDefinition creature in _creatureRoster.Creatures)
+            _isPreGameSetup = false;
+            if (_settingsDialog != null && _settingsDialog.IsOpen)
             {
-                rosterIds.Add(creature.CreatureId);
+                _settingsDialog.Hide();
             }
 
-            _session = new LocalMatchSession(
-                rules.PlayerCount,
-                rules.StartingCash,
-                rosterIds,
-                board,
-                rules.PassStartCash,
-                rules.MortgageEnabled,
-                rules.TurnDurationSeconds,
-                rules.DisconnectGraceSeconds,
-                clock: null,
-                rules.FullSetRentMultiplier,
-                rules.VacationRewardEnabled,
-                rules.VacationReward,
-                cardDecks: null,
-                rules.AuctionsEnabled,
-                rules.AuctionBidTimeoutSeconds);
+            var rules = ActiveRules;
+            _session = CreateLocalSession(rules.PlayerCount, rules);
 
             _lobbyOverlay.SetActive(true);
             _matchHudPanel.SetActive(false);

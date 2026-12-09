@@ -237,14 +237,25 @@ namespace Ropoly.Multiplayer
                 _settingsDialog = GameSettingsDialogView.Install(canvasTransform);
             }
 
-            bool isReadOnly = !_service.IsHost;
-            _settingsDialog.Open(_service.CurrentRules, isReadOnly, updatedRules =>
-            {
-                if (_service.IsHost)
+            bool matchStarted = _service.LobbyState != null && _service.LobbyState.MatchStarted;
+            bool isReadOnly = !_service.IsHost || matchStarted;
+            string lockNotice = !isReadOnly
+                ? null
+                : (matchStarted
+                    ? "MATCH IN PROGRESS  •  ONLY OWNER CAN EDIT BEFORE START"
+                    : "HOST ONLY  •  ONLY ROOM OWNER CAN EDIT BEFORE START");
+            _settingsDialog.Open(
+                _service.CurrentRules,
+                isReadOnly,
+                updatedRules =>
                 {
-                    _service.UpdateLobbyRules(updatedRules);
-                }
-            });
+                    if (_service.IsHost && (_service.LobbyState == null || !_service.LobbyState.MatchStarted))
+                    {
+                        _service.UpdateLobbyRules(updatedRules);
+                    }
+                },
+                readOnlyNotice: lockNotice,
+                allowPlayerCountEdit: false);
         }
 
         private void BuildCreatureButtons(Transform parent)

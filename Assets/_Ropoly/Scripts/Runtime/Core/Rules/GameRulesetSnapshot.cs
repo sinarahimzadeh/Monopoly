@@ -23,7 +23,13 @@ namespace Ropoly.Core.Rules
             int fullSetRentMultiplier,
             bool vacationRewardEnabled,
             int vacationReward,
-            int auctionBidTimeoutSeconds = 15)
+            int auctionBidTimeoutSeconds = 15,
+            bool doublesRollAgain = true,
+            bool threeDoublesToPrison = true,
+            bool doubleStartLandingCash = false,
+            bool evenBuildRule = true,
+            bool rentWhileInPrison = true,
+            int detentionBailAmount = 50)
         {
             SchemaVersion = schemaVersion;
             RulesetId = rulesetId;
@@ -39,6 +45,12 @@ namespace Ropoly.Core.Rules
             VacationRewardEnabled = vacationRewardEnabled;
             VacationReward = vacationReward;
             AuctionBidTimeoutSeconds = auctionBidTimeoutSeconds > 0 ? auctionBidTimeoutSeconds : 15;
+            DoublesRollAgain = doublesRollAgain;
+            ThreeDoublesToPrison = threeDoublesToPrison;
+            DoubleStartLandingCash = doubleStartLandingCash;
+            EvenBuildRule = evenBuildRule;
+            RentWhileInPrison = rentWhileInPrison;
+            DetentionBailAmount = detentionBailAmount > 0 ? detentionBailAmount : 50;
         }
 
         public int SchemaVersion { get; }
@@ -68,5 +80,17 @@ namespace Ropoly.Core.Rules
         public int VacationReward { get; }
 
         public int AuctionBidTimeoutSeconds { get; }
+
+        public bool DoublesRollAgain { get; }
+
+        public bool ThreeDoublesToPrison { get; }
+
+        public bool DoubleStartLandingCash { get; }
+
+        public bool EvenBuildRule { get; }
+
+        public bool RentWhileInPrison { get; }
+
+        public int DetentionBailAmount { get; }
     }
 }

@@ -266,5 +266,67 @@ namespace Ropoly.Tests.EditMode
             GameRulesetData corruptResult = GameRulesetData.FromJson("{ invalid json: [");
             Assert.That(corruptResult, Is.Not.Null);
         }
+
+        [Test]
+        public void GameRulesetData_ExtendedMonopolyRulesRoundTrip()
+        {
+            var original = new GameRulesetSnapshot(
+                GameRulesetLimits.CurrentSchemaVersion,
+                "monopoly-full",
+                "Monopoly Full",
+                3,
+                2000,
+                300,
+                45,
+                60,
+                false,
+                true,
+                3,
+                true,
+                500,
+                25,
+                doublesRollAgain: false,
+                threeDoublesToPrison: false,
+                doubleStartLandingCash: true,
+                evenBuildRule: false,
+                rentWhileInPrison: false,
+                detentionBailAmount: 200);
+
+            string json = GameRulesetData.FromSnapshot(original).ToJson();
+            GameRulesetSnapshot restored = GameRulesetData.FromJson(json).ToSnapshot();
+
+            Assert.That(restored.DoublesRollAgain, Is.False);
+            Assert.That(restored.ThreeDoublesToPrison, Is.False);
+            Assert.That(restored.DoubleStartLandingCash, Is.True);
+            Assert.That(restored.EvenBuildRule, Is.False);
+            Assert.That(restored.RentWhileInPrison, Is.False);
+            Assert.That(restored.DetentionBailAmount, Is.EqualTo(200));
+            Assert.That(restored.AuctionBidTimeoutSeconds, Is.EqualTo(25));
+        }
+
+        [Test]
+        public void SerializedDefinition_MapsExtendedMonopolyFields()
+        {
+            GameRulesetDefinition definition = ScriptableObject.CreateInstance<GameRulesetDefinition>();
+            SerializedObject serializedDefinition = new SerializedObject(definition);
+            serializedDefinition.FindProperty("_doublesRollAgain").boolValue = false;
+            serializedDefinition.FindProperty("_threeDoublesToPrison").boolValue = false;
+            serializedDefinition.FindProperty("_doubleStartLandingCash").boolValue = true;
+            serializedDefinition.FindProperty("_evenBuildRule").boolValue = false;
+            serializedDefinition.FindProperty("_rentWhileInPrison").boolValue = false;
+            serializedDefinition.FindProperty("_detentionBailAmount").intValue = 100;
+            serializedDefinition.ApplyModifiedPropertiesWithoutUndo();
+
+            GameRulesetSnapshot snapshot = definition.CreateSnapshot();
+
+            Assert.That(snapshot.DoublesRollAgain, Is.False);
+            Assert.That(snapshot.ThreeDoublesToPrison, Is.False);
+            Assert.That(snapshot.DoubleStartLandingCash, Is.True);
+            Assert.That(snapshot.EvenBuildRule, Is.False);
+            Assert.That(snapshot.RentWhileInPrison, Is.False);
+            Assert.That(snapshot.DetentionBailAmount, Is.EqualTo(100));
+
+            Object.DestroyImmediate(definition);
+        }
     }
 }

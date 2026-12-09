@@ -60,6 +60,26 @@ namespace Ropoly.Infrastructure.Content
             GameRulesetLimits.MaximumFullSetRentMultiplier)]
         private int _fullSetRentMultiplier = 2;
 
+        [SerializeField]
+        private bool _evenBuildRule = true;
+
+        [Header("Movement & detention")]
+        [SerializeField]
+        private bool _doublesRollAgain = true;
+
+        [SerializeField]
+        private bool _threeDoublesToPrison = true;
+
+        [SerializeField]
+        private bool _doubleStartLandingCash = false;
+
+        [SerializeField]
+        private bool _rentWhileInPrison = true;
+
+        [SerializeField]
+        [Min(10)]
+        private int _detentionBailAmount = 50;
+
         [Header("Vacation reward")]
         [SerializeField]
         private bool _vacationRewardEnabled;
@@ -84,7 +104,13 @@ namespace Ropoly.Infrastructure.Content
                 _fullSetRentMultiplier,
                 _vacationRewardEnabled,
                 _vacationReward,
-                _auctionBidTimeoutSeconds);
+                _auctionBidTimeoutSeconds,
+                _doublesRollAgain,
+                _threeDoublesToPrison,
+                _doubleStartLandingCash,
+                _evenBuildRule,
+                _rentWhileInPrison,
+                _detentionBailAmount);
         }
 
         public GameRulesetValidationResult Validate()

@@ -48,12 +48,16 @@ namespace Ropoly.Multiplayer.Protocol
         RequestRematch,
         ReturnToLobby,
         PlaceAuctionBid,
-        PassAuction
+        PassAuction,
+        UpdatePreGameRules,
+        OwnerStartGame
     }
 
     public enum OnlineMatchEventKind
     {
         MatchReady,
+        PreGameRulesUpdated,
+        OwnerStartedGame,
         DiceRolled,
         TurnAdvanced,
         PropertyPurchased,

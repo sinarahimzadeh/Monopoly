@@ -6,9 +6,10 @@ namespace Ropoly.Core.Match
     [Serializable]
     public sealed class TurnState
     {
-        internal TurnState(int currentPlayerIndex)
+        internal TurnState(int currentPlayerIndex, bool allowDoublesExtraRoll = true)
         {
             CurrentPlayerIndex = currentPlayerIndex;
+            AllowDoublesExtraRoll = allowDoublesExtraRoll;
             TurnNumber = 1;
             Phase = TurnPhase.AwaitingRoll;
             PendingPropertyTileIndex = PropertyState.UnownedPlayerIndex;
@@ -27,7 +28,9 @@ namespace Ropoly.Core.Match
         public CardSnapshot DrawnCard { get; internal set; }
         public int PaidFeeAmount { get; internal set; }
         public int VacationRewardAwarded { get; internal set; }
+        public bool AllowDoublesExtraRoll { get; internal set; }
         public bool CanRollAgain =>
+            AllowDoublesExtraRoll &&
             LastRoll != null &&
             LastRoll.IsDouble &&
             !RolledDoublesToEscapeDetention &&

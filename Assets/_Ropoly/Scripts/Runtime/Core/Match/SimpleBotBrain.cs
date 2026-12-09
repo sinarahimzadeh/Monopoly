@@ -107,7 +107,9 @@ namespace Ropoly.Core.Match
                             return new BotDecision(BotActionKind.UseDetentionWaiver, botIndex);
                         }
 
-                        if (active.Cash >= MinimumBailCashThreshold)
+                        int bailCost = session.DetentionBailAmount;
+                        int bailThreshold = Math.Max(MinimumBailCashThreshold, bailCost + 100);
+                        if (active.Cash >= bailThreshold)
                         {
                             return new BotDecision(BotActionKind.PayDetentionBail, botIndex);
                         }

@@ -26,7 +26,9 @@ namespace Ropoly.Multiplayer
         private LocalLobbyController _lobby;
         private DiceController _dice;
         private bool _matchReady;
+        private bool _ownerStartedGame;
         private bool _initialized;
+        private string _ownerDisplayName = "PLAYER 1";
         private readonly BotTurnPacer _botPacer = new BotTurnPacer();
 
         public static void Install(OnlineGameService service)
@@ -64,9 +66,21 @@ namespace Ropoly.Multiplayer
                 ? GameRulesetData.FromJson(_service.LobbyState.RulesJson).ToSnapshot()
                 : _service.CurrentRules;
 
+            OnlineLobbyPlayerData hostPlayer = players.FirstOrDefault(player => player.IsHost)
+                                               ?? players.FirstOrDefault();
+            _ownerDisplayName = hostPlayer != null && !string.IsNullOrWhiteSpace(hostPlayer.DisplayName)
+                ? hostPlayer.DisplayName
+                : "PLAYER 1";
+
             if (players.Length < LocalMatchSession.MinimumPlayers ||
                 creatureIds.Any(string.IsNullOrWhiteSpace) ||
-                !_lobby.StartOnlineMatch(creatureIds, authoritativeRules, botFlags))
+                !_lobby.StartOnlineMatch(
+                    creatureIds,
+                    authoritativeRules,
+                    botFlags,
+                    startImmediately: false,
+                    isOnlineHost: _service.IsHost,
+                    ownerName: _ownerDisplayName))
             {
                 Debug.LogError("The authoritative online lobby could not be applied to the Game scene.", this);
                 yield break;
@@ -74,39 +88,75 @@ namespace Ropoly.Multiplayer
 
             _dice.SetLocalSeatIndex(_service.LocalSeatIndex);
             _dice.ConfigureExternalAuthority(HandleLocalAction, _service.IsHost);
+            _lobby.ShowPreGameWaitingStatus();
             _service.MatchCommandReceived += HandleMatchCommand;
             _service.MatchEventReceived += HandleMatchEvent;
             _service.OnlineClientDisconnected += HandleClientDisconnected;
             _lobby.MatchStarted += HandleLobbyMatchStarted;
-            if (_service.IsHost)
-            {
-                _lobby.Session.PlayerEliminated += HandleAuthoritativePlayerEliminated;
-                _lobby.Session.AuctionStarted += HandleAuthoritativeAuctionStarted;
-                _lobby.Session.AuctionBidPlaced += HandleAuthoritativeAuctionBidPlaced;
-                _lobby.Session.AuctionPlayerPassed += HandleAuthoritativeAuctionPlayerPassed;
-                _lobby.Session.AuctionCompleted += HandleAuthoritativeAuctionCompleted;
-            }
             _service.MarkMatchActive();
             _initialized = true;
             _service.FlushPendingMatchCommands();
+            OpenPreGameSettingsDrawer(authoritativeRules);
             _service.SendMatchCommand(OnlineMatchCommandKind.SceneReady);
+        }
+
+        private void OpenPreGameSettingsDrawer(GameRulesetSnapshot initialRules)
+        {
+            _lobby.EnsureSettingsDialog()?.OpenPreGameSetup(
+                initialRules,
+                isOwner: _service.IsHost,
+                ownerName: _ownerDisplayName,
+                allowPlayerCountEdit: false,
+                onRuleChanged: updatedRules =>
+                {
+                    if (!_service.IsHost || _ownerStartedGame)
+                    {
+                        return;
+                    }
+
+                    _lobby.ApplyPreGameRulesSnapshot(updatedRules, saveToPrefs: true, respawnTokens: false);
+                    _service.UpdateLobbyRules(updatedRules);
+                    _service.BroadcastMatchEvent(new OnlineMatchEventData
+                    {
+                        Kind = OnlineMatchEventKind.PreGameRulesUpdated,
+                        StringValue = GameRulesetData.FromSnapshot(updatedRules).ToJson()
+                    });
+                },
+                onStartGame: finalRules =>
+                {
+                    if (!_service.IsHost || _ownerStartedGame)
+                    {
+                        return;
+                    }
+
+                    _ownerStartedGame = true;
+                    _lobby.ConfirmOwnerStartGame(finalRules, saveToPrefs: true);
+                    _service.BroadcastMatchEvent(new OnlineMatchEventData
+                    {
+                        Kind = OnlineMatchEventKind.OwnerStartedGame,
+                        StringValue = GameRulesetData.FromSnapshot(finalRules).ToJson()
+                    });
+                });
         }
 
         private void LateUpdate()
         {
-            if (!_initialized || _dice == null || _lobby?.Session?.State?.Turn == null)
+            if (!_initialized || _dice == null || _lobby?.Session?.State == null)
             {
                 return;
             }
 
-            bool ownsTurn = _service.LocalSeatIndex ==
-                            _lobby.Session.State.Turn.CurrentPlayerIndex;
-            _dice.SetExternalInputAllowed(_matchReady && ownsTurn);
+            bool gameplayActive = _matchReady &&
+                                  _ownerStartedGame &&
+                                  _lobby.Session.State.Phase == MatchPhase.InProgress &&
+                                  _lobby.Session.State.Turn != null;
+            bool ownsTurn = gameplayActive &&
+                            _service.LocalSeatIndex == _lobby.Session.State.Turn.CurrentPlayerIndex;
+            _dice.SetExternalInputAllowed(ownsTurn);
 
-            if (_matchReady &&
+            if (gameplayActive &&
                 _service != null &&
                 _service.IsHost &&
-                _lobby.Session.State.Phase == MatchPhase.InProgress &&
                 !_dice.IsBusy)
             {
                 BotDecision decision = _botPacer.Tick(_lobby.Session, _dice.PendingUpgradeTileIndex, Time.deltaTime);
@@ -227,12 +277,26 @@ namespace Ropoly.Multiplayer
                     {
                         Kind = OnlineMatchEventKind.MatchReady
                     });
+                    _service.BroadcastMatchEvent(new OnlineMatchEventData
+                    {
+                        Kind = OnlineMatchEventKind.PreGameRulesUpdated,
+                        StringValue = GameRulesetData.FromSnapshot(_lobby.ActiveRules).ToJson()
+                    });
+                    if (_ownerStartedGame)
+                    {
+                        _service.BroadcastMatchEvent(new OnlineMatchEventData
+                        {
+                            Kind = OnlineMatchEventKind.OwnerStartedGame,
+                            StringValue = GameRulesetData.FromSnapshot(_lobby.ActiveRules).ToJson()
+                        });
+                    }
                 }
 
                 return;
             }
 
             if (!_matchReady ||
+                !_ownerStartedGame ||
                 !_service.TryGetSeatIndex(senderClientId, out int senderSeat) ||
                 _lobby.Session.State.Turn == null)
             {
@@ -521,6 +585,23 @@ namespace Ropoly.Multiplayer
             {
                 case OnlineMatchEventKind.MatchReady:
                     _matchReady = true;
+                    break;
+                case OnlineMatchEventKind.PreGameRulesUpdated:
+                    if (!_ownerStartedGame && !string.IsNullOrEmpty(matchEvent.StringValue))
+                    {
+                        GameRulesetSnapshot updatedRules = GameRulesetData.FromJson(matchEvent.StringValue).ToSnapshot();
+                        _lobby.ApplyPreGameRulesSnapshot(updatedRules, saveToPrefs: false, respawnTokens: false);
+                    }
+                    break;
+                case OnlineMatchEventKind.OwnerStartedGame:
+                    if (!_ownerStartedGame)
+                    {
+                        _ownerStartedGame = true;
+                        GameRulesetSnapshot finalRules = !string.IsNullOrEmpty(matchEvent.StringValue)
+                            ? GameRulesetData.FromJson(matchEvent.StringValue).ToSnapshot()
+                            : _lobby.ActiveRules;
+                        _lobby.ConfirmOwnerStartGame(finalRules, saveToPrefs: false);
+                    }
                     break;
                 case OnlineMatchEventKind.DiceRolled:
                     _dice.ApplyExternalDiceRoll(matchEvent.FirstDie, matchEvent.SecondDie);
