@@ -36,6 +36,9 @@ namespace Ropoly.Presentation.Trading
         private TMP_FontAsset _font;
 
         private GameObject _overlay;
+        private GameObject _selectPartnerShell;
+        private Transform _partnerListContainer;
+        private GameObject _mainShell;
         private GameObject _proposalPanel;
         private GameObject _incomingPanel;
         private GameObject _waitingPanel;
@@ -47,17 +50,23 @@ namespace Ropoly.Presentation.Trading
         private int _requestedCash;
         private int _offeredWaivers;
         private int _requestedWaivers;
+        private bool _suppressSliderCallback;
         private readonly HashSet<int> _offeredProperties = new();
         private readonly HashSet<int> _requestedProperties = new();
 
         // UI references - Proposal
-        private Transform _targetButtonsContainer;
         private TMP_Text _offeredHeaderText;
         private TMP_Text _requestedHeaderText;
+        private TMP_Text _offeredBalanceText;
+        private TMP_Text _requestedBalanceText;
         private AvatarSlot _proposerAvatar;
         private AvatarSlot _targetAvatar;
+        private Slider _offeredCashSlider;
+        private Slider _requestedCashSlider;
         private TMP_Text _offeredCashText;
         private TMP_Text _requestedCashText;
+        private GameObject _offeredWaiverRow;
+        private GameObject _requestedWaiverRow;
         private TMP_Text _offeredWaiversText;
         private TMP_Text _requestedWaiversText;
         private Transform _offeredPropertiesContainer;
@@ -232,15 +241,54 @@ namespace Ropoly.Presentation.Trading
             Stretch(_overlay.GetComponent<RectTransform>());
             _overlay.transform.SetAsLastSibling();
 
-            GameObject shell = CreatePanel("TradeShell", _overlay.transform, RopolyUiTheme.PanelBackground);
-            SetRect(shell.GetComponent<RectTransform>(), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(960f, 680f));
-            RopolyUiTheme.ApplyPanel(shell.GetComponent<Image>(), RopolyUiTheme.PanelBackground);
+            // Click outside closes modal
+            GameObject backdropClick = CreatePanel("BackdropClickArea", _overlay.transform, Color.clear);
+            Stretch(backdropClick.GetComponent<RectTransform>());
+            Button backdropBtn = backdropClick.AddComponent<Button>();
+            backdropBtn.targetGraphic = backdropClick.GetComponent<Image>();
+            backdropBtn.transition = Selectable.Transition.None;
+            backdropBtn.onClick.AddListener(CloseAllModals);
 
-            BuildProposalPanel(shell.transform);
-            BuildIncomingPanel(shell.transform);
-            BuildWaitingPanel(shell.transform);
+            BuildSelectPartnerShell(_overlay.transform);
+
+            _mainShell = CreatePanel("TradeShell", _overlay.transform, RopolyUiTheme.PanelBackground);
+            SetRect(_mainShell.GetComponent<RectTransform>(), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(920f, 650f));
+            RopolyUiTheme.ApplyPanel(_mainShell.GetComponent<Image>(), RopolyUiTheme.PanelBackground);
+
+            BuildProposalPanel(_mainShell.transform);
+            BuildIncomingPanel(_mainShell.transform);
+            BuildWaitingPanel(_mainShell.transform);
 
             _overlay.SetActive(false);
+        }
+
+        private void BuildSelectPartnerShell(Transform parent)
+        {
+            _selectPartnerShell = CreatePanel("SelectPartnerShell", parent, RopolyUiTheme.PanelBackground);
+            SetRect(_selectPartnerShell.GetComponent<RectTransform>(), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(520f, 470f));
+            RopolyUiTheme.ApplyPanel(_selectPartnerShell.GetComponent<Image>(), RopolyUiTheme.PanelBackground, addShadow: true);
+
+            CreateText("SelectTitle", _selectPartnerShell.transform, "TRADE WITH", 26f, FontStyles.Bold,
+                TextAlignmentOptions.Center, new Vector2(0f, 194f), new Vector2(440f, 36f), Color.white);
+            CreateText("SelectSub", _selectPartnerShell.transform, "CHOOSE A PLAYER TO PROPOSE A DEAL", 12f, FontStyles.Bold,
+                TextAlignmentOptions.Center, new Vector2(0f, 166f), new Vector2(440f, 20f), MintColor);
+
+            GameObject listObj = CreatePanel("PartnerList", _selectPartnerShell.transform, Color.clear);
+            SetRect(listObj.GetComponent<RectTransform>(), new Vector2(0.5f, 0.5f), new Vector2(0f, -4f), new Vector2(464f, 292f));
+            VerticalLayoutGroup vlg = listObj.AddComponent<VerticalLayoutGroup>();
+            vlg.spacing = 12f;
+            vlg.childAlignment = TextAnchor.UpperCenter;
+            vlg.childControlWidth = true;
+            vlg.childControlHeight = true;
+            vlg.childForceExpandWidth = true;
+            vlg.childForceExpandHeight = false;
+            _partnerListContainer = listObj.transform;
+
+            Button cancelBtn = CreateButton("SelectCancelBtn", _selectPartnerShell.transform, "CANCEL",
+                new Vector2(0f, -190f), new Vector2(180f, 42f), RopolyUiTheme.SecondaryActionColor, 14f, out _);
+            cancelBtn.onClick.AddListener(CloseAllModals);
+
+            _selectPartnerShell.SetActive(false);
         }
 
         private void BuildProposalPanel(Transform parent)
@@ -248,100 +296,209 @@ namespace Ropoly.Presentation.Trading
             _proposalPanel = CreatePanel("ProposalPanel", parent, Color.clear);
             Stretch(_proposalPanel.GetComponent<RectTransform>());
 
-            CreateText("Title", _proposalPanel.transform, "PROPOSE A DEAL", 28f, FontStyles.Bold,
-                TextAlignmentOptions.Center, new Vector2(0f, 298f), new Vector2(540f, 40f), Color.white);
+            Button backButton = CreateButton("ChangePartnerButton", _proposalPanel.transform, "CHANGE PLAYER",
+                new Vector2(-346f, 286f), new Vector2(168f, 36f), RopolyUiTheme.SecondaryActionColor, 12.5f, out _);
+            backButton.onClick.AddListener(() => ShowSelectPartnerModal());
+
+            CreateText("Title", _proposalPanel.transform, "PROPOSE A DEAL", 26f, FontStyles.Bold,
+                TextAlignmentOptions.Center, new Vector2(0f, 286f), new Vector2(440f, 38f), Color.white);
 
             Button closeButton = CreateButton("CloseButton", _proposalPanel.transform, "CANCEL",
-                new Vector2(-396f, 298f), new Vector2(108f, 36f), RopolyUiTheme.SecondaryActionColor, 14f, out _);
+                new Vector2(376f, 286f), new Vector2(108f, 36f), RopolyUiTheme.SecondaryActionColor, 13.5f, out _);
             closeButton.onClick.AddListener(CloseAllModals);
 
-            // Target selector row
-            CreateText("TargetLabel", _proposalPanel.transform, "TRADE WITH:", 14.5f, FontStyles.Bold,
-                TextAlignmentOptions.Left, new Vector2(-366f, 246f), new Vector2(148f, 30f), MintColor);
-            GameObject targetContainer = CreatePanel("TargetButtons", _proposalPanel.transform, Color.clear);
-            SetRect(targetContainer.GetComponent<RectTransform>(), new Vector2(0.5f, 0.5f),
-                new Vector2(82f, 246f), new Vector2(700f, 38f));
-            _targetButtonsContainer = targetContainer.transform;
-
-            // Two columns: Left (Offer), Right (Receive)
-            BuildOfferColumn(_proposalPanel.transform, isOffered: true, xPos: -228f);
-            BuildOfferColumn(_proposalPanel.transform, isOffered: false, xPos: 228f);
+            // Two columns: Left = Me, Right = Partner
+            BuildOfferColumn(_proposalPanel.transform, isOffered: true, xPos: -220f);
+            BuildOfferColumn(_proposalPanel.transform, isOffered: false, xPos: 220f);
 
             // Bottom bar
-            _validationText = CreateText("Validation", _proposalPanel.transform, "SELECT ITEMS TO TRADE", 14f, FontStyles.Bold,
-                TextAlignmentOptions.Center, new Vector2(0f, -264f), new Vector2(760f, 26f), MintColor);
+            _validationText = CreateText("Validation", _proposalPanel.transform, "SELECT ITEMS OR MONEY TO TRADE", 13.5f, FontStyles.Bold,
+                TextAlignmentOptions.Center, new Vector2(0f, -244f), new Vector2(760f, 24f), MintColor);
 
             _proposeButton = CreateButton("ProposeButton", _proposalPanel.transform, "SEND OFFER",
-                new Vector2(0f, -304f), new Vector2(250f, 44f), GreenColor, 17f, out _);
+                new Vector2(0f, -284f), new Vector2(246f, 44f), GreenColor, 16.5f, out _);
             _proposeButton.onClick.AddListener(SubmitProposal);
         }
 
         private void BuildOfferColumn(Transform parent, bool isOffered, float xPos)
         {
-            string prefix = isOffered ? "Offer" : "Request";
-            string title = isOffered ? "YOU GIVE" : "YOU RECEIVE";
-            Color titleColor = isOffered ? CoralColor : MintColor;
+            string prefix = isOffered ? "Me" : "Partner";
+            Color accentColor = isOffered ? MintColor : PurpleColor;
 
             GameObject col = CreatePanel($"{prefix}Col", parent, CardColor);
             SetRect(col.GetComponent<RectTransform>(), new Vector2(0.5f, 0.5f),
-                new Vector2(xPos, -14f), new Vector2(436f, 452f));
+                new Vector2(xPos, 10f), new Vector2(420f, 472f));
 
-            AvatarSlot headerAvatar = CreateCreatureAvatar($"{prefix}Avatar", col.transform, new Vector2(-156f, 194f), 34f);
-            TMP_Text headerTitle = CreateText($"{prefix}Title", col.transform, title, 18.5f, FontStyles.Bold,
-                TextAlignmentOptions.Left, new Vector2(28f, 196f), new Vector2(320f, 30f), titleColor);
+            AvatarSlot headerAvatar = CreateCreatureAvatar($"{prefix}Avatar", col.transform, new Vector2(-162f, 198f), 40f);
+            TMP_Text headerTitle = CreateText($"{prefix}Title", col.transform, isOffered ? "ME" : "PARTNER", 17f, FontStyles.Bold,
+                TextAlignmentOptions.Left, new Vector2(26f, 206f), new Vector2(320f, 26f), Color.white);
+            TMP_Text balanceText = CreateText($"{prefix}Balance", col.transform, "$0 CASH", 12f, FontStyles.Bold,
+                TextAlignmentOptions.Left, new Vector2(26f, 184f), new Vector2(320f, 18f), MintColor);
+
+            // Money slider box
+            GameObject sliderBox = CreatePanel($"{prefix}MoneyBox", col.transform, RopolyUiTheme.SubPanelBackground);
+            SetRect(sliderBox.GetComponent<RectTransform>(), new Vector2(0.5f, 0.5f),
+                new Vector2(0f, 128f), new Vector2(390f, 68f));
+
+            CreateText($"{prefix}CashLabel", sliderBox.transform, isOffered ? "MONEY YOU GIVE" : "MONEY YOU ASK", 11.5f, FontStyles.Bold,
+                TextAlignmentOptions.Left, new Vector2(-78f, 18f), new Vector2(204f, 20f), new Color(0.82f, 0.84f, 0.94f));
+
+            TMP_Text cashText = CreateText($"{prefix}CashVal", sliderBox.transform, "$0", 17f, FontStyles.Bold,
+                TextAlignmentOptions.Right, new Vector2(98f, 18f), new Vector2(160f, 24f), isOffered ? MintColor : Color.white);
+
+            Slider cashSlider = CreateCashSlider($"{prefix}CashSlider", sliderBox.transform, new Vector2(0f, -14f), 362f, accentColor);
+            cashSlider.onValueChanged.AddListener(val => OnCashSliderChanged(isOffered, Mathf.RoundToInt(val)));
+
+            // Optional Detention Waiver row (auto-hidden when player has 0 waivers)
+            GameObject waiverRow = CreatePanel($"{prefix}WaiverRow", col.transform, RopolyUiTheme.SubPanelBackground);
+            SetRect(waiverRow.GetComponent<RectTransform>(), new Vector2(0.5f, 0.5f),
+                new Vector2(0f, 74f), new Vector2(390f, 30f));
+
+            CreateText($"{prefix}WaiverLabel", waiverRow.transform, "DETENTION WAIVERS:", 11f, FontStyles.Bold,
+                TextAlignmentOptions.Left, new Vector2(-74f, 0f), new Vector2(210f, 22f), Color.white);
+            TMP_Text waiverText = CreateText($"{prefix}WaiverVal", waiverRow.transform, "0", 13.5f, FontStyles.Bold,
+                TextAlignmentOptions.Center, new Vector2(98f, 0f), new Vector2(46f, 22f), MintColor);
+
+            Button minusW = CreateButton($"{prefix}MinusW", waiverRow.transform, "-", new Vector2(56f, 0f), new Vector2(32f, 24f), PurpleColor, 14f, out _);
+            Button plusW = CreateButton($"{prefix}PlusW", waiverRow.transform, "+", new Vector2(140f, 0f), new Vector2(32f, 24f), PurpleColor, 14f, out _);
+            minusW.onClick.AddListener(() => AdjustWaivers(isOffered, -1));
+            plusW.onClick.AddListener(() => AdjustWaivers(isOffered, 1));
+
+            // Properties header + scrollable container directly below slider
+            CreateText($"{prefix}PropLabel", col.transform, isOffered ? "YOUR PROPERTIES" : "THEIR PROPERTIES", 11.5f, FontStyles.Bold,
+                TextAlignmentOptions.Left, new Vector2(0f, 44f), new Vector2(388f, 18f), new Color(0.78f, 0.80f, 0.92f));
+
+            GameObject scrollPanel = new GameObject($"{prefix}PropsScroll", typeof(RectTransform), typeof(CanvasRenderer), typeof(Image), typeof(ScrollRect));
+            scrollPanel.transform.SetParent(col.transform, false);
+            SetRect(scrollPanel.GetComponent<RectTransform>(), new Vector2(0.5f, 0.5f),
+                new Vector2(0f, -92f), new Vector2(390f, 250f));
+            RopolyUiTheme.ApplyCard(scrollPanel.GetComponent<Image>(), RopolyUiTheme.SubPanelBackground, addShadow: false);
+
+            GameObject viewport = new GameObject("Viewport", typeof(RectTransform), typeof(Image), typeof(RectMask2D));
+            viewport.transform.SetParent(scrollPanel.transform, false);
+            RectTransform vpRect = viewport.GetComponent<RectTransform>();
+            Stretch(vpRect);
+            vpRect.offsetMin = new Vector2(8f, 8f);
+            vpRect.offsetMax = new Vector2(-8f, -8f);
+            viewport.GetComponent<Image>().color = new Color(0f, 0f, 0f, 0.004f);
+
+            GameObject content = new GameObject("Content", typeof(RectTransform), typeof(VerticalLayoutGroup), typeof(ContentSizeFitter));
+            content.transform.SetParent(viewport.transform, false);
+            RectTransform contentRect = content.GetComponent<RectTransform>();
+            contentRect.anchorMin = new Vector2(0f, 1f);
+            contentRect.anchorMax = new Vector2(1f, 1f);
+            contentRect.pivot = new Vector2(0.5f, 1f);
+            contentRect.sizeDelta = Vector2.zero;
+
+            VerticalLayoutGroup vlg = content.GetComponent<VerticalLayoutGroup>();
+            vlg.spacing = 6f;
+            vlg.padding = new RectOffset(0, 0, 2, 2);
+            vlg.childControlWidth = true;
+            vlg.childControlHeight = true;
+            vlg.childForceExpandWidth = true;
+            vlg.childForceExpandHeight = false;
+
+            ContentSizeFitter csf = content.GetComponent<ContentSizeFitter>();
+            csf.horizontalFit = ContentSizeFitter.FitMode.Unconstrained;
+            csf.verticalFit = ContentSizeFitter.FitMode.PreferredSize;
+
+            ScrollRect scroll = scrollPanel.GetComponent<ScrollRect>();
+            scroll.horizontal = false;
+            scroll.vertical = true;
+            scroll.viewport = vpRect;
+            scroll.content = contentRect;
+            scroll.scrollSensitivity = 24f;
+            scroll.movementType = ScrollRect.MovementType.Clamped;
+
             if (isOffered)
             {
                 _proposerAvatar = headerAvatar;
                 _offeredHeaderText = headerTitle;
+                _offeredBalanceText = balanceText;
+                _offeredCashSlider = cashSlider;
+                _offeredCashText = cashText;
+                _offeredWaiverRow = waiverRow;
+                _offeredWaiversText = waiverText;
+                _offeredPropertiesContainer = content.transform;
             }
             else
             {
                 _targetAvatar = headerAvatar;
                 _requestedHeaderText = headerTitle;
+                _requestedBalanceText = balanceText;
+                _requestedCashSlider = cashSlider;
+                _requestedCashText = cashText;
+                _requestedWaiverRow = waiverRow;
+                _requestedWaiversText = waiverText;
+                _requestedPropertiesContainer = content.transform;
             }
+        }
 
-            // Cash row
-            CreateText($"{prefix}CashLabel", col.transform, "CASH:", 14f, FontStyles.Bold,
-                TextAlignmentOptions.Left, new Vector2(-166f, 152f), new Vector2(68f, 28f), Color.white);
+        private Slider CreateCashSlider(string name, Transform parent, Vector2 position, float width, Color fillColor)
+        {
+            GameObject sliderObj = new GameObject(name, typeof(RectTransform));
+            sliderObj.transform.SetParent(parent, false);
+            SetRect(sliderObj.GetComponent<RectTransform>(), new Vector2(0.5f, 0.5f), position, new Vector2(width, 28f));
 
-            TMP_Text cashText = CreateText($"{prefix}CashVal", col.transform, "$0", 17f, FontStyles.Bold,
-                TextAlignmentOptions.Center, new Vector2(24f, 152f), new Vector2(76f, 28f), MintColor);
-            if (isOffered) _offeredCashText = cashText;
-            else _requestedCashText = cashText;
+            // Track background
+            GameObject bgObj = CreatePanel("Background", sliderObj.transform, new Color(0.06f, 0.04f, 0.14f, 1f));
+            RectTransform bgRect = bgObj.GetComponent<RectTransform>();
+            bgRect.anchorMin = new Vector2(0f, 0.5f);
+            bgRect.anchorMax = new Vector2(1f, 0.5f);
+            bgRect.offsetMin = new Vector2(12f, -4f);
+            bgRect.offsetMax = new Vector2(-12f, 4f);
+            Image bgImg = bgObj.GetComponent<Image>();
+            bgImg.sprite = RopolyUiTheme.ButtonSprite;
+            bgImg.type = Image.Type.Sliced;
+            bgImg.raycastTarget = true;
 
-            Button minus50 = CreateButton($"{prefix}Minus50", col.transform, "-50", new Vector2(-94f, 152f), new Vector2(46f, 30f), PurpleColor, 12.5f, out _);
-            Button minus10 = CreateButton($"{prefix}Minus10", col.transform, "-10", new Vector2(-44f, 152f), new Vector2(46f, 30f), PurpleColor, 12.5f, out _);
-            Button plus10 = CreateButton($"{prefix}Plus10", col.transform, "+10", new Vector2(94f, 152f), new Vector2(46f, 30f), PurpleColor, 12.5f, out _);
-            Button plus50 = CreateButton($"{prefix}Plus50", col.transform, "+50", new Vector2(144f, 152f), new Vector2(46f, 30f), PurpleColor, 12.5f, out _);
+            // Fill area
+            GameObject fillArea = new GameObject("Fill Area", typeof(RectTransform));
+            fillArea.transform.SetParent(sliderObj.transform, false);
+            RectTransform fillAreaRect = fillArea.GetComponent<RectTransform>();
+            fillAreaRect.anchorMin = new Vector2(0f, 0.5f);
+            fillAreaRect.anchorMax = new Vector2(1f, 0.5f);
+            fillAreaRect.offsetMin = new Vector2(12f, -4f);
+            fillAreaRect.offsetMax = new Vector2(-12f, 4f);
 
-            minus50.onClick.AddListener(() => AdjustCash(isOffered, -50));
-            minus10.onClick.AddListener(() => AdjustCash(isOffered, -10));
-            plus10.onClick.AddListener(() => AdjustCash(isOffered, 10));
-            plus50.onClick.AddListener(() => AdjustCash(isOffered, 50));
+            GameObject fillObj = CreatePanel("Fill", fillArea.transform, fillColor);
+            RectTransform fillRect = fillObj.GetComponent<RectTransform>();
+            fillRect.anchorMin = Vector2.zero;
+            fillRect.anchorMax = new Vector2(0f, 1f);
+            fillRect.offsetMin = Vector2.zero;
+            fillRect.offsetMax = Vector2.zero;
+            Image fillImg = fillObj.GetComponent<Image>();
+            fillImg.sprite = RopolyUiTheme.ButtonSprite;
+            fillImg.type = Image.Type.Sliced;
+            fillImg.raycastTarget = false;
 
-            // Waivers row
-            CreateText($"{prefix}WaiverLabel", col.transform, "WAIVERS:", 14f, FontStyles.Bold,
-                TextAlignmentOptions.Left, new Vector2(-154f, 112f), new Vector2(92f, 26f), Color.white);
-            TMP_Text waiverText = CreateText($"{prefix}WaiverVal", col.transform, "0", 16f, FontStyles.Bold,
-                TextAlignmentOptions.Center, new Vector2(24f, 112f), new Vector2(76f, 26f), MintColor);
-            if (isOffered) _offeredWaiversText = waiverText;
-            else _requestedWaiversText = waiverText;
+            // Circular handle slide area
+            GameObject handleArea = new GameObject("Handle Slide Area", typeof(RectTransform));
+            handleArea.transform.SetParent(sliderObj.transform, false);
+            RectTransform handleAreaRect = handleArea.GetComponent<RectTransform>();
+            Stretch(handleAreaRect);
+            handleAreaRect.offsetMin = new Vector2(12f, 0f);
+            handleAreaRect.offsetMax = new Vector2(-12f, 0f);
 
-            Button minusW = CreateButton($"{prefix}MinusW", col.transform, "-", new Vector2(-44f, 112f), new Vector2(46f, 28f), PurpleColor, 15f, out _);
-            Button plusW = CreateButton($"{prefix}PlusW", col.transform, "+", new Vector2(94f, 112f), new Vector2(46f, 28f), PurpleColor, 15f, out _);
-            minusW.onClick.AddListener(() => AdjustWaivers(isOffered, -1));
-            plusW.onClick.AddListener(() => AdjustWaivers(isOffered, 1));
+            GameObject handleObj = new GameObject("Handle", typeof(RectTransform), typeof(CanvasRenderer), typeof(Image));
+            handleObj.transform.SetParent(handleArea.transform, false);
+            RectTransform handleRect = handleObj.GetComponent<RectTransform>();
+            handleRect.sizeDelta = new Vector2(24f, 24f);
+            Image handleImg = handleObj.GetComponent<Image>();
+            handleImg.sprite = CreatureArtwork.GlintSprite;
+            handleImg.preserveAspect = true;
+            handleImg.color = Color.white;
 
-            // Properties label & container (kept strictly centered inside the 436px column)
-            CreateText($"{prefix}PropLabel", col.transform, "PROPERTIES (CLICK TO SELECT)", 12.5f, FontStyles.Bold,
-                TextAlignmentOptions.Left, new Vector2(0f, 72f), new Vector2(400f, 22f), new Color(0.76f, 0.72f, 0.86f));
-
-            GameObject propContainer = CreatePanel($"{prefix}Props", col.transform, RopolyUiTheme.SubPanelBackground);
-            SetRect(propContainer.GetComponent<RectTransform>(), new Vector2(0.5f, 0.5f),
-                new Vector2(0f, -80f), new Vector2(404f, 266f));
-
-            if (isOffered) _offeredPropertiesContainer = propContainer.transform;
-            else _requestedPropertiesContainer = propContainer.transform;
+            Slider slider = sliderObj.AddComponent<Slider>();
+            slider.transition = Selectable.Transition.ColorTint;
+            slider.targetGraphic = handleImg;
+            slider.fillRect = fillRect;
+            slider.handleRect = handleRect;
+            slider.direction = Slider.Direction.LeftToRight;
+            slider.wholeNumbers = true;
+            slider.minValue = 0f;
+            slider.maxValue = 0f;
+            return slider;
         }
 
         private void BuildIncomingPanel(Transform parent)
@@ -440,43 +597,58 @@ namespace Ropoly.Presentation.Trading
                 !_session.State.Players[preferredTargetSeat].IsEliminated)
             {
                 _targetSeat = preferredTargetSeat;
-            }
-            else
-            {
-                for (int i = 0; i < _session.State.Players.Count; i++)
-                {
-                    if (i != _proposerSeat && !_session.State.Players[i].IsEliminated)
-                    {
-                        _targetSeat = i;
-                        break;
-                    }
-                }
+                ShowProposalModal();
+                return;
             }
 
-            if (_targetSeat < 0)
+            if (!HasAnyActiveOpponent())
             {
                 _diceController.BoardPreview.SetStatusText(
                     GameDialogCatalog.Get(GameDialogKeys.TradeNoOpponents));
                 return;
             }
 
-            ShowProposalModal();
+            ShowSelectPartnerModal();
+        }
+
+        private bool HasAnyActiveOpponent()
+        {
+            for (int i = 0; i < _session.State.Players.Count; i++)
+            {
+                if (i != _proposerSeat && !_session.State.Players[i].IsEliminated)
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        private void ShowSelectPartnerModal()
+        {
+            _overlay.SetActive(true);
+            _selectPartnerShell.SetActive(true);
+            _mainShell.SetActive(false);
+            RebuildPartnerCards();
         }
 
         private void ShowProposalModal()
         {
             _overlay.SetActive(true);
+            _selectPartnerShell.SetActive(false);
+            _mainShell.SetActive(true);
             _proposalPanel.SetActive(true);
             _incomingPanel.SetActive(false);
             _waitingPanel.SetActive(false);
 
-            RefreshTargetButtons();
             RefreshProposalUI();
         }
 
         private void ShowIncomingTrade(TradeOffer offer)
         {
             _overlay.SetActive(true);
+            _selectPartnerShell.SetActive(false);
+            _mainShell.SetActive(true);
             _proposalPanel.SetActive(false);
             _incomingPanel.SetActive(true);
             _waitingPanel.SetActive(false);
@@ -492,6 +664,8 @@ namespace Ropoly.Presentation.Trading
         private void ShowWaitingModal(TradeOffer offer)
         {
             _overlay.SetActive(true);
+            _selectPartnerShell.SetActive(false);
+            _mainShell.SetActive(true);
             _proposalPanel.SetActive(false);
             _incomingPanel.SetActive(false);
             _waitingPanel.SetActive(true);
@@ -508,16 +682,13 @@ namespace Ropoly.Presentation.Trading
             }
         }
 
-        private void RefreshTargetButtons()
+        private void RebuildPartnerCards()
         {
-            foreach (Transform child in _targetButtonsContainer)
+            for (int i = _partnerListContainer.childCount - 1; i >= 0; i--)
             {
-                Destroy(child.gameObject);
+                Destroy(_partnerListContainer.GetChild(i).gameObject);
             }
 
-            float buttonWidth = 190f;
-            float gap = 12f;
-            int count = 0;
             for (int i = 0; i < _session.State.Players.Count; i++)
             {
                 if (i == _proposerSeat || _session.State.Players[i].IsEliminated)
@@ -527,38 +698,39 @@ namespace Ropoly.Presentation.Trading
 
                 int seatIndex = i;
                 PlayerState player = _session.State.Players[i];
-                Color btnColor = (seatIndex == _targetSeat) ? MintColor : CardColor;
-                float x = (count * (buttonWidth + gap)) - 246f;
-                string displayName = player.IsBot
-                    ? $"{player.DisplayName.ToUpperInvariant()} (BOT)"
-                    : player.DisplayName.ToUpperInvariant();
+                int propCount = _session.GetPropertiesOwnedBy(seatIndex).Count;
+                string botTag = player.IsBot ? " (BOT)" : string.Empty;
 
-                Button btn = CreateButton($"TargetBtn_{seatIndex}", _targetButtonsContainer, displayName,
-                    new Vector2(x, 0f), new Vector2(buttonWidth, 38f), btnColor, 12f, out TMP_Text lbl);
-                if (lbl.transform is RectTransform lblRect)
-                {
-                    lblRect.anchoredPosition = new Vector2(14f, 0f);
-                    lblRect.sizeDelta = new Vector2(132f, 34f);
-                }
-                lbl.alignment = TextAlignmentOptions.MidlineLeft;
-                if (seatIndex == _targetSeat)
-                {
-                    lbl.color = Color.black;
-                }
+                GameObject cardObj = CreatePanel($"PartnerCard_{seatIndex}", _partnerListContainer, CardColor);
+                LayoutElement le = cardObj.AddComponent<LayoutElement>();
+                le.preferredHeight = 78f;
+                le.minHeight = 78f;
 
-                AvatarSlot btnAvatar = CreateCreatureAvatar($"Avatar_{seatIndex}", btn.transform, new Vector2(-70f, -1f), 24f);
-                BindCreatureAvatar(btnAvatar, seatIndex);
+                Button btn = cardObj.AddComponent<Button>();
+                btn.targetGraphic = cardObj.GetComponent<Image>();
+                RopolyUiTheme.ApplyButton(btn, CardColor, usePill: false);
+
+                AvatarSlot avatar = CreateCreatureAvatar($"PartnerAvatar_{seatIndex}", cardObj.transform, new Vector2(-180f, 0f), 46f);
+                BindCreatureAvatar(avatar, seatIndex);
+
+                CreateText("Name", cardObj.transform, $"{player.DisplayName.ToUpperInvariant()}{botTag}", 17f, FontStyles.Bold,
+                    TextAlignmentOptions.Left, new Vector2(-20f, 12f), new Vector2(246f, 24f), Color.white);
+                CreateText("Info", cardObj.transform,
+                    $"${player.Cash:N0} CASH  •  {propCount} {(propCount == 1 ? "PROPERTY" : "PROPERTIES")}",
+                    12f, FontStyles.Bold,
+                    TextAlignmentOptions.Left, new Vector2(-20f, -13f), new Vector2(246f, 18f), RopolyUiTheme.MutedTextColor);
+
+                CreateText("Arrow", cardObj.transform, "SELECT >", 12.5f, FontStyles.Bold,
+                    TextAlignmentOptions.Right, new Vector2(166f, 0f), new Vector2(88f, 24f), MintColor);
 
                 btn.onClick.AddListener(() =>
                 {
                     _targetSeat = seatIndex;
-                    _requestedProperties.Clear();
                     _requestedCash = 0;
                     _requestedWaivers = 0;
-                    RefreshTargetButtons();
-                    RefreshProposalUI();
+                    _requestedProperties.Clear();
+                    ShowProposalModal();
                 });
-                count++;
             }
         }
 
@@ -576,12 +748,20 @@ namespace Ropoly.Presentation.Trading
             BindCreatureAvatar(_targetAvatar, _targetSeat);
             if (_offeredHeaderText != null)
             {
-                _offeredHeaderText.text = $"YOU GIVE  •  {proposer.DisplayName.ToUpperInvariant()}";
+                _offeredHeaderText.text = $"ME  •  {proposer.DisplayName.ToUpperInvariant()}";
             }
             if (_requestedHeaderText != null)
             {
                 string botTag = target.IsBot ? " (BOT)" : string.Empty;
-                _requestedHeaderText.text = $"YOU RECEIVE  •  {target.DisplayName.ToUpperInvariant()}{botTag}";
+                _requestedHeaderText.text = $"{target.DisplayName.ToUpperInvariant()}{botTag}";
+            }
+            if (_offeredBalanceText != null)
+            {
+                _offeredBalanceText.text = $"${proposer.Cash:N0} AVAILABLE";
+            }
+            if (_requestedBalanceText != null)
+            {
+                _requestedBalanceText.text = $"${target.Cash:N0} AVAILABLE";
             }
 
             _offeredCash = Mathf.Clamp(_offeredCash, 0, proposer.Cash);
@@ -589,13 +769,48 @@ namespace Ropoly.Presentation.Trading
             _offeredWaivers = Mathf.Clamp(_offeredWaivers, 0, proposer.HeldDetentionWaivers);
             _requestedWaivers = Mathf.Clamp(_requestedWaivers, 0, target.HeldDetentionWaivers);
 
-            _offeredCashText.text = $"${_offeredCash:N0}";
-            _requestedCashText.text = $"${_requestedCash:N0}";
+            _suppressSliderCallback = true;
+            if (_offeredCashSlider != null)
+            {
+                _offeredCashSlider.maxValue = Mathf.Max(0, proposer.Cash);
+                _offeredCashSlider.value = _offeredCash;
+                _offeredCashSlider.interactable = proposer.Cash > 0;
+            }
+            if (_requestedCashSlider != null)
+            {
+                _requestedCashSlider.maxValue = Mathf.Max(0, target.Cash);
+                _requestedCashSlider.value = _requestedCash;
+                _requestedCashSlider.interactable = target.Cash > 0;
+            }
+            _suppressSliderCallback = false;
+
+            if (_offeredWaiverRow != null)
+            {
+                _offeredWaiverRow.SetActive(proposer.HeldDetentionWaivers > 0);
+            }
+            if (_requestedWaiverRow != null)
+            {
+                _requestedWaiverRow.SetActive(target.HeldDetentionWaivers > 0);
+            }
+
             _offeredWaiversText.text = $"{_offeredWaivers}";
             _requestedWaiversText.text = $"{_requestedWaivers}";
 
-            RebuildPropertyList(_offeredPropertiesContainer, _proposerSeat, _offeredProperties, isOffered: true);
-            RebuildPropertyList(_requestedPropertiesContainer, _targetSeat, _requestedProperties, isOffered: false);
+            RebuildPropertyList(_offeredPropertiesContainer, _proposerSeat, _offeredProperties);
+            RebuildPropertyList(_requestedPropertiesContainer, _targetSeat, _requestedProperties);
+
+            UpdateCashAndValidationOnly();
+        }
+
+        private void UpdateCashAndValidationOnly()
+        {
+            if (_session == null || _proposerSeat < 0 || _targetSeat < 0)
+            {
+                return;
+            }
+
+            _offeredCashText.text = $"${_offeredCash:N0}";
+            _requestedCashText.text = $"${_requestedCash:N0}";
 
             TradeOffer candidate = new TradeOffer(
                 null,
@@ -611,76 +826,158 @@ namespace Ropoly.Presentation.Trading
             bool canPropose = _session.CanProposeTrade(candidate, out TradeOfferResult error);
             _proposeButton.interactable = canPropose;
             _validationText.text = canPropose
-                ? "VALID DEAL  •  READY TO PROPOSE"
+                ? "VALID DEAL  •  READY TO SEND"
                 : FormatTradeError(error);
             _validationText.color = canPropose ? MintColor : CoralColor;
         }
 
-        private void RebuildPropertyList(Transform container, int playerIndex, HashSet<int> selectedSet, bool isOffered)
+        private void OnCashSliderChanged(bool isOffered, int amount)
         {
-            foreach (Transform child in container)
+            if (_suppressSliderCallback || _session == null)
             {
-                Destroy(child.gameObject);
+                return;
+            }
+
+            if (isOffered)
+            {
+                int max = _proposerSeat >= 0 && _proposerSeat < _session.State.Players.Count
+                    ? _session.State.Players[_proposerSeat].Cash
+                    : 0;
+                _offeredCash = Mathf.Clamp(amount, 0, max);
+            }
+            else
+            {
+                int max = _targetSeat >= 0 && _targetSeat < _session.State.Players.Count
+                    ? _session.State.Players[_targetSeat].Cash
+                    : 0;
+                _requestedCash = Mathf.Clamp(amount, 0, max);
+            }
+
+            UpdateCashAndValidationOnly();
+        }
+
+        private void RebuildPropertyList(Transform container, int playerIndex, HashSet<int> selectedSet)
+        {
+            for (int i = container.childCount - 1; i >= 0; i--)
+            {
+                Destroy(container.GetChild(i).gameObject);
             }
 
             IReadOnlyList<PropertyState> owned = _session.GetPropertiesOwnedBy(playerIndex);
-            float startY = 106f;
-            float stepY = 36f;
-            int rowIndex = 0;
-
+            List<PropertyState> tradable = new List<PropertyState>();
             foreach (PropertyState prop in owned)
             {
                 if (prop.UpgradeLevel > 0 ||
                     (!string.IsNullOrEmpty(prop.CountryId) && _session.HasUpgradesInCountrySet(prop.CountryId)))
                 {
-                    continue; // cannot trade built properties
+                    continue;
                 }
 
+                tradable.Add(prop);
+            }
+
+            tradable.Sort((a, b) => a.TileIndex.CompareTo(b.TileIndex));
+
+            for (int i = 0; i < tradable.Count; i++)
+            {
+                PropertyState prop = tradable[i];
                 int tileIndex = prop.TileIndex;
                 bool isSelected = selectedSet.Contains(tileIndex);
-                string tileName = _boardPreview != null ? _boardPreview.GetTileDisplayName(tileIndex) : prop.DisplayName;
-                string label = isSelected ? $"[+] {tileName.ToUpperInvariant()}" : tileName.ToUpperInvariant();
-                if (prop.IsMortgaged) label += " (MORTGAGED)";
+                string tileName = _boardPreview != null
+                    ? _boardPreview.GetTileShortDisplayName(tileIndex)
+                    : prop.DisplayName;
+                string labelText = prop.IsMortgaged
+                    ? $"{tileName.ToUpperInvariant()} (MORTGAGED)"
+                    : tileName.ToUpperInvariant();
 
                 Color btnColor = isSelected ? CardSelectedColor : PanelColor;
-                float y = startY - (rowIndex * stepY);
-                if (rowIndex >= 7) break; // visible limit per column
+                GameObject rowObj = CreatePanel($"Prop_{tileIndex}", container, btnColor);
+                if (rowObj.transform is RectTransform rowRect)
+                {
+                    rowRect.sizeDelta = new Vector2(0f, 36f);
+                }
 
-                Button btn = CreateButton($"Prop_{tileIndex}", container, label,
-                    new Vector2(0f, y), new Vector2(376f, 32f), btnColor, 12.5f, out TMP_Text text);
+                LayoutElement le = rowObj.AddComponent<LayoutElement>();
+                le.preferredHeight = 36f;
+                le.minHeight = 36f;
 
+                Button btn = rowObj.AddComponent<Button>();
+                btn.targetGraphic = rowObj.GetComponent<Image>();
+                RopolyUiTheme.ApplyButton(btn, btnColor, usePill: false, addShadow: false);
+
+                // Left country accent stripe
+                Color accentColor = _boardPreview != null
+                    ? _boardPreview.GetTileAccentColor(tileIndex)
+                    : MintColor;
+                GameObject stripe = CreatePanel("Stripe", rowObj.transform, accentColor);
+                RectTransform stripeRect = stripe.GetComponent<RectTransform>();
+                stripeRect.anchorMin = new Vector2(0f, 0.5f);
+                stripeRect.anchorMax = new Vector2(0f, 0.5f);
+                stripeRect.anchoredPosition = new Vector2(6f, 0f);
+                stripeRect.sizeDelta = new Vector2(4f, 22f);
+                stripe.GetComponent<Image>().raycastTarget = false;
+
+                // Framed country flag / icon
                 Sprite badgeSprite = _boardPreview != null ? _boardPreview.GetTileBadgeSprite(tileIndex) : null;
+                float textLeftX = 16f;
                 if (badgeSprite != null)
                 {
-                    GameObject badgeFrame = CreatePanel($"FlagFrame_{tileIndex}", btn.transform, new Color(0.05f, 0.03f, 0.10f, 0.92f));
+                    GameObject badgeFrame = CreatePanel($"FlagFrame_{tileIndex}", rowObj.transform, new Color(0.05f, 0.03f, 0.10f, 0.92f));
                     RectTransform frameRect = badgeFrame.GetComponent<RectTransform>();
-                    frameRect.anchoredPosition = new Vector2(-162f, 0f);
-                    frameRect.sizeDelta = new Vector2(30f, 20f);
+                    frameRect.anchorMin = new Vector2(0f, 0.5f);
+                    frameRect.anchorMax = new Vector2(0f, 0.5f);
+                    frameRect.anchoredPosition = new Vector2(28f, 0f);
+                    frameRect.sizeDelta = new Vector2(28f, 18f);
                     badgeFrame.GetComponent<Image>().raycastTarget = false;
 
                     GameObject badgeObj = new GameObject($"Flag_{tileIndex}", typeof(RectTransform), typeof(CanvasRenderer), typeof(Image));
                     badgeObj.transform.SetParent(badgeFrame.transform, false);
                     RectTransform badgeRect = badgeObj.GetComponent<RectTransform>();
-                    badgeRect.anchorMin = Vector2.zero;
-                    badgeRect.anchorMax = Vector2.one;
+                    Stretch(badgeRect);
                     badgeRect.offsetMin = new Vector2(1.5f, 1.5f);
                     badgeRect.offsetMax = new Vector2(-1.5f, -1.5f);
                     Image badgeImg = badgeObj.GetComponent<Image>();
                     badgeImg.sprite = badgeSprite;
                     badgeImg.preserveAspect = true;
                     badgeImg.raycastTarget = false;
-
-                    if (text.transform is RectTransform textRect)
-                    {
-                        textRect.anchoredPosition = new Vector2(18f, 0f);
-                        textRect.sizeDelta = new Vector2(316f, 30f);
-                    }
-                    text.alignment = TextAlignmentOptions.MidlineLeft;
+                    textLeftX = 50f;
                 }
+
+                GameObject nameObj = new GameObject("Name", typeof(RectTransform), typeof(TextMeshProUGUI));
+                nameObj.transform.SetParent(rowObj.transform, false);
+                RectTransform nameRect = nameObj.GetComponent<RectTransform>();
+                nameRect.anchorMin = new Vector2(0f, 0.5f);
+                nameRect.anchorMax = new Vector2(1f, 0.5f);
+                nameRect.offsetMin = new Vector2(textLeftX, -14f);
+                nameRect.offsetMax = new Vector2(isSelected ? -86f : -12f, 14f);
+                TextMeshProUGUI nameTmp = nameObj.GetComponent<TextMeshProUGUI>();
+                if (_font != null) nameTmp.font = _font;
+                nameTmp.text = labelText;
+                nameTmp.fontSize = 12f;
+                nameTmp.fontStyle = FontStyles.Bold;
+                nameTmp.alignment = TextAlignmentOptions.MidlineLeft;
+                nameTmp.color = isSelected ? MintColor : Color.white;
+                nameTmp.textWrappingMode = TextWrappingModes.NoWrap;
+                nameTmp.overflowMode = TextOverflowModes.Ellipsis;
+                nameTmp.raycastTarget = false;
 
                 if (isSelected)
                 {
-                    text.color = MintColor;
+                    GameObject tagObj = new GameObject("SelectedTag", typeof(RectTransform), typeof(TextMeshProUGUI));
+                    tagObj.transform.SetParent(rowObj.transform, false);
+                    RectTransform tagRect = tagObj.GetComponent<RectTransform>();
+                    tagRect.anchorMin = new Vector2(1f, 0.5f);
+                    tagRect.anchorMax = new Vector2(1f, 0.5f);
+                    tagRect.anchoredPosition = new Vector2(-46f, 0f);
+                    tagRect.sizeDelta = new Vector2(76f, 22f);
+                    TextMeshProUGUI tagTmp = tagObj.GetComponent<TextMeshProUGUI>();
+                    if (_font != null) tagTmp.font = _font;
+                    tagTmp.text = "SELECTED";
+                    tagTmp.fontSize = 10f;
+                    tagTmp.fontStyle = FontStyles.Bold;
+                    tagTmp.alignment = TextAlignmentOptions.MidlineRight;
+                    tagTmp.color = MintColor;
+                    tagTmp.raycastTarget = false;
                 }
 
                 btn.onClick.AddListener(() =>
@@ -689,21 +986,24 @@ namespace Ropoly.Presentation.Trading
                     else selectedSet.Add(tileIndex);
                     RefreshProposalUI();
                 });
-                rowIndex++;
             }
 
-            if (rowIndex == 0)
+            if (tradable.Count == 0)
             {
-                CreateText("NoProps", container, "NO UNIMPROVED PROPERTIES", 14f, FontStyles.Normal,
-                    TextAlignmentOptions.Center, Vector2.zero, new Vector2(360f, 30f), new Color(0.6f, 0.6f, 0.7f));
+                GameObject emptyObj = new GameObject("NoProps", typeof(RectTransform), typeof(TextMeshProUGUI), typeof(LayoutElement));
+                emptyObj.transform.SetParent(container, false);
+                LayoutElement emptyLe = emptyObj.GetComponent<LayoutElement>();
+                emptyLe.preferredHeight = 96f;
+                emptyLe.minHeight = 96f;
+                TextMeshProUGUI emptyTmp = emptyObj.GetComponent<TextMeshProUGUI>();
+                if (_font != null) emptyTmp.font = _font;
+                emptyTmp.text = "NO TRADABLE PROPERTIES";
+                emptyTmp.fontSize = 13f;
+                emptyTmp.fontStyle = FontStyles.Bold;
+                emptyTmp.alignment = TextAlignmentOptions.Center;
+                emptyTmp.color = new Color(0.6f, 0.6f, 0.72f);
+                emptyTmp.raycastTarget = false;
             }
-        }
-
-        private void AdjustCash(bool isOffered, int delta)
-        {
-            if (isOffered) _offeredCash = Mathf.Max(0, _offeredCash + delta);
-            else _requestedCash = Mathf.Max(0, _requestedCash + delta);
-            RefreshProposalUI();
         }
 
         private void AdjustWaivers(bool isOffered, int delta)
@@ -882,7 +1182,7 @@ namespace Ropoly.Presentation.Trading
             {
                 foreach (int tile in tileIndices)
                 {
-                    string name = _boardPreview != null ? _boardPreview.GetTileDisplayName(tile) : $"Property {tile}";
+                    string name = _boardPreview != null ? _boardPreview.GetTileShortDisplayName(tile) : $"Property {tile}";
                     lines.Add($"•  {name}");
                 }
             }
