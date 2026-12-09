@@ -725,6 +725,7 @@ namespace Ropoly.Presentation.Dice
                         GameDialogKeys.BuiltUpgradeMore,
                         ("building", buildingName),
                         ("property", tileName.ToUpperInvariant())));
+                    EnforceBotButtonLock();
                     return true;
                 }
             }
@@ -733,7 +734,7 @@ namespace Ropoly.Presentation.Dice
             if (_lobby.Session.State.Turn?.Phase == TurnPhase.AwaitingTurnEnd)
             {
                 SetDecisionMode(false);
-                _primaryButtonLabel.text = "END ROUND";
+                _primaryButtonLabel.text = _lobby.Session.State.Turn.CanRollAgain ? "ROLL AGAIN" : "END ROUND";
                 _primaryButton.interactable = true;
                 _boardPreview.SetStatusText(GameDialogCatalog.Get(GameDialogKeys.UpgradeComplete));
                 EnforceBotButtonLock();
@@ -1144,113 +1145,28 @@ namespace Ropoly.Presentation.Dice
             // Ensure StartCoroutine has assigned the handle before any early completion path.
             yield return null;
             CreatureTokenView token = _lobby.GetToken(movement.PlayerIndex);
-            if (token == null)
+            int totalSpaces = movement.Spaces;
+            if (token == null || totalSpaces <= 0)
             {
-                Debug.LogError($"Player {movement.PlayerIndex + 1} has no spawned creature token.", this);
+                if (token == null)
+                {
+                    Debug.LogError($"Player {movement.PlayerIndex + 1} has no spawned creature token.", this);
+                }
+
                 CompleteMovement(movement);
                 yield break;
             }
 
             int tileCount = _boardPreview.TileCount;
-            int totalSpaces = movement.Spaces;
-            if (totalSpaces <= 0)
+            int[] tileIndices = BuildStepTilePath(movement.FromIndex, totalSpaces, stepDirection: 1, tileCount);
+            if (!TryAnimateHopPath(token, movement.PlayerIndex, tileIndices, allowExtendedDuration: false, out IEnumerator hopRoutine))
             {
+                Debug.LogError("The board could not provide a token movement path.", _boardPreview);
                 CompleteMovement(movement);
                 yield break;
             }
 
-            Vector3[] waypoints = new Vector3[totalSpaces + 1];
-            int[] tileIndices = new int[totalSpaces + 1];
-
-            for (int i = 0; i <= totalSpaces; i++)
-            {
-                int tileIdx = (movement.FromIndex + i) % tileCount;
-                tileIndices[i] = tileIdx;
-                if (i == 0)
-                {
-                    waypoints[i] = token.transform.position;
-                }
-                else if (i < totalSpaces)
-                {
-                    // Intermediate tiles: always sprint directly down the CENTER of the house!
-                    if (!_boardPreview.TryGetTokenCenterPosition(tileIdx, out waypoints[i]))
-                    {
-                        waypoints[i] = token.transform.position;
-                    }
-                }
-                else
-                {
-                    // Destination tile: landing position (center if alone, or sliced if sharing)
-                    if (!_boardPreview.TryGetTokenPosition(tileIdx, movement.PlayerIndex, out waypoints[i]))
-                    {
-                        Debug.LogError("The board could not provide a token movement path.", _boardPreview);
-                        CompleteMovement(movement);
-                        yield break;
-                    }
-                }
-            }
-
-            // Initial push-off impulse on the start tile
-            _boardPreview.BounceTile(tileIndices[0], _movePushOffStrength);
-
-            // Faster, energetic continuous traversal without intermediate stops
-            float stepPacing = Mathf.Max(0.04f, _moveStepDuration * 0.50f);
-            float totalDuration = Mathf.Clamp(0.16f + (totalSpaces * stepPacing), _moveMinDuration, _moveMaxDuration);
-            float elapsed = 0f;
-            int lastBouncedStep = 0;
-
-            while (elapsed < totalDuration)
-            {
-                elapsed += Time.deltaTime;
-                float t = Mathf.Clamp01(elapsed / totalDuration);
-                float easedT = t * t * (3f - (2f * t));
-                float currentProgress = easedT * totalSpaces;
-
-                int segIndex = Mathf.Clamp(Mathf.FloorToInt(currentProgress), 0, totalSpaces - 1);
-                float segFraction = currentProgress - segIndex;
-
-                Vector3 segFrom = waypoints[segIndex];
-                Vector3 segTo = waypoints[segIndex + 1];
-                Vector3 moveDir = segTo - segFrom;
-                if (moveDir.sqrMagnitude > 0.0001f)
-                {
-                    token.LookTowards(moveDir);
-                }
-
-                // Lively rhythmic bounding hop over each house
-                float hop = Mathf.Abs(Mathf.Sin(currentProgress * Mathf.PI)) * _moveHopHeight;
-                token.transform.position = Vector3.Lerp(segFrom, segTo, segFraction) + (Vector3.up * hop);
-
-                // As the token crosses each house, trigger that house's reactive bounce one by one
-                int stepThreshold = Mathf.FloorToInt(currentProgress);
-                while (lastBouncedStep < stepThreshold && lastBouncedStep < totalSpaces)
-                {
-                    lastBouncedStep++;
-                    bool isLanding = (lastBouncedStep == totalSpaces);
-                    _boardPreview.BounceTile(
-                        tileIndices[lastBouncedStep],
-                        isLanding ? _moveLandingBounceStrength : _movePassBounceStrength);
-                }
-
-                yield return null;
-            }
-
-            token.transform.position = waypoints[totalSpaces];
-            while (lastBouncedStep < totalSpaces)
-            {
-                lastBouncedStep++;
-                bool isLanding = (lastBouncedStep == totalSpaces);
-                _boardPreview.BounceTile(
-                    tileIndices[lastBouncedStep],
-                    isLanding ? _moveLandingBounceStrength : _movePassBounceStrength);
-            }
-
-            // Brief landing cushion settle
-            if (_moveLandingSettleDuration > 0f)
-            {
-                yield return new WaitForSeconds(_moveLandingSettleDuration);
-            }
-
+            yield return StartCoroutine(hopRoutine);
             CompleteMovement(movement);
         }
 
@@ -1270,9 +1186,9 @@ namespace Ropoly.Presentation.Dice
             int initialDestination = movement.DestinationIndex;
             if (currentTile != initialDestination)
             {
-                // Anchor visually on the drawn-card tile before walking smoothly to currentTile.
+                // Anchor visually on the drawn-card tile without snapping the relocated token to currentTile yet.
                 _boardPreview.SetPlayerTile(movement.PlayerIndex, initialDestination);
-                _lobby.RefreshRestingTokenPositions();
+                _lobby.RefreshRestingTokenPositions(excludePlayerIndex: movement.PlayerIndex);
                 _movementRoutine = StartCoroutine(AnimateRelocation(movement, initialDestination, currentTile));
                 return;
             }
@@ -1354,202 +1270,160 @@ namespace Ropoly.Presentation.Dice
                     }
                 }
             }
-            else if (card != null && card.EffectKind == CardEffectKind.MoveRelative && card.RelativeSteps < 0)
-            {
-                int stepsBack = Mathf.Abs(card.RelativeSteps);
-                Vector3[] waypoints = new Vector3[stepsBack + 1];
-                int[] tileIndices = new int[stepsBack + 1];
-                bool pathValid = true;
-
-                for (int i = 0; i <= stepsBack; i++)
-                {
-                    int tileIdx = (initialTile - i + tileCount) % tileCount;
-                    tileIndices[i] = tileIdx;
-                    if (i == 0)
-                    {
-                        waypoints[i] = token.transform.position;
-                    }
-                    else if (i < stepsBack)
-                    {
-                        if (!_boardPreview.TryGetTokenCenterPosition(tileIdx, out waypoints[i]))
-                        {
-                            pathValid = false;
-                            break;
-                        }
-                    }
-                    else
-                    {
-                        if (!_boardPreview.TryGetTokenPosition(tileIdx, originalMovement.PlayerIndex, out waypoints[i]))
-                        {
-                            pathValid = false;
-                            break;
-                        }
-                    }
-                }
-
-                if (pathValid && token != null)
-                {
-                    _boardPreview.BounceTile(tileIndices[0], _movePushOffStrength);
-                    float stepPacing = Mathf.Max(0.04f, _moveStepDuration * 0.50f);
-                    float totalDuration = Mathf.Clamp(0.16f + (stepsBack * stepPacing), _moveMinDuration, _moveMaxDuration);
-                    float elapsed = 0f;
-                    int lastBouncedStep = 0;
-
-                    while (elapsed < totalDuration)
-                    {
-                        elapsed += Time.deltaTime;
-                        float t = Mathf.Clamp01(elapsed / totalDuration);
-                        float easedT = t * t * (3f - (2f * t));
-                        float currentProgress = easedT * stepsBack;
-
-                        int segIndex = Mathf.Clamp(Mathf.FloorToInt(currentProgress), 0, stepsBack - 1);
-                        float segFraction = currentProgress - segIndex;
-
-                        Vector3 segFrom = waypoints[segIndex];
-                        Vector3 segTo = waypoints[segIndex + 1];
-                        Vector3 moveDir = segTo - segFrom;
-                        if (moveDir.sqrMagnitude > 0.0001f)
-                        {
-                            token.LookTowards(moveDir);
-                        }
-
-                        float hop = Mathf.Abs(Mathf.Sin(currentProgress * Mathf.PI)) * _moveHopHeight;
-                        token.transform.position = Vector3.Lerp(segFrom, segTo, segFraction) + (Vector3.up * hop);
-
-                        int stepThreshold = Mathf.FloorToInt(currentProgress);
-                        while (lastBouncedStep < stepThreshold && lastBouncedStep < stepsBack)
-                        {
-                            lastBouncedStep++;
-                            bool isLanding = (lastBouncedStep == stepsBack);
-                            _boardPreview.BounceTile(
-                                tileIndices[lastBouncedStep],
-                                isLanding ? _moveLandingBounceStrength : _movePassBounceStrength);
-                        }
-
-                        yield return null;
-                    }
-
-                    token.transform.position = waypoints[stepsBack];
-                    _boardPreview.SetPlayerTile(originalMovement.PlayerIndex, targetTile);
-                    _lobby.RefreshRestingTokenPositions();
-                    while (lastBouncedStep < stepsBack)
-                    {
-                        lastBouncedStep++;
-                        bool isLanding = (lastBouncedStep == stepsBack);
-                        _boardPreview.BounceTile(
-                            tileIndices[lastBouncedStep],
-                            isLanding ? _moveLandingBounceStrength : _movePassBounceStrength);
-                    }
-
-                    if (_moveLandingSettleDuration > 0f)
-                    {
-                        yield return new WaitForSeconds(_moveLandingSettleDuration);
-                    }
-                }
-            }
             else
             {
-                int forwardSteps = (targetTile - initialTile + tileCount) % tileCount;
-                if (forwardSteps == 0)
+                bool moveBackwards = card != null &&
+                                     card.EffectKind == CardEffectKind.MoveRelative &&
+                                     card.RelativeSteps < 0;
+                int stepCount = moveBackwards
+                    ? Mathf.Abs(card.RelativeSteps)
+                    : (targetTile - initialTile + tileCount) % tileCount;
+                if (!moveBackwards && stepCount == 0)
                 {
-                    forwardSteps = tileCount;
+                    stepCount = tileCount;
                 }
 
-                Vector3[] waypoints = new Vector3[forwardSteps + 1];
-                int[] tileIndices = new int[forwardSteps + 1];
-                bool pathValid = true;
-
-                for (int i = 0; i <= forwardSteps; i++)
+                int[] tileIndices = BuildStepTilePath(
+                    initialTile,
+                    stepCount,
+                    stepDirection: moveBackwards ? -1 : 1,
+                    tileCount);
+                if (token != null &&
+                    TryAnimateHopPath(
+                        token,
+                        originalMovement.PlayerIndex,
+                        tileIndices,
+                        allowExtendedDuration: !moveBackwards,
+                        out IEnumerator hopRoutine))
                 {
-                    int tileIdx = (initialTile + i) % tileCount;
-                    tileIndices[i] = tileIdx;
-                    if (i == 0)
-                    {
-                        waypoints[i] = token.transform.position;
-                    }
-                    else if (i < forwardSteps)
-                    {
-                        if (!_boardPreview.TryGetTokenCenterPosition(tileIdx, out waypoints[i]))
-                        {
-                            pathValid = false;
-                            break;
-                        }
-                    }
-                    else
-                    {
-                        if (!_boardPreview.TryGetTokenPosition(tileIdx, originalMovement.PlayerIndex, out waypoints[i]))
-                        {
-                            pathValid = false;
-                            break;
-                        }
-                    }
-                }
-
-                if (pathValid && token != null)
-                {
-                    _boardPreview.BounceTile(tileIndices[0], _movePushOffStrength);
-                    float stepPacing = Mathf.Max(0.055f, _moveStepDuration * 0.55f);
-                    float durationCap = forwardSteps > 14 ? Mathf.Max(_moveMaxDuration, 2.10f) : _moveMaxDuration;
-                    float totalDuration = Mathf.Clamp(0.20f + (forwardSteps * stepPacing), _moveMinDuration, durationCap);
-                    float elapsed = 0f;
-                    int lastBouncedStep = 0;
-
-                    while (elapsed < totalDuration)
-                    {
-                        elapsed += Time.deltaTime;
-                        float t = Mathf.Clamp01(elapsed / totalDuration);
-                        float easedT = t * t * (3f - (2f * t));
-                        float currentProgress = easedT * forwardSteps;
-
-                        int segIndex = Mathf.Clamp(Mathf.FloorToInt(currentProgress), 0, forwardSteps - 1);
-                        float segFraction = currentProgress - segIndex;
-
-                        Vector3 segFrom = waypoints[segIndex];
-                        Vector3 segTo = waypoints[segIndex + 1];
-                        Vector3 moveDir = segTo - segFrom;
-                        if (moveDir.sqrMagnitude > 0.0001f)
-                        {
-                            token.LookTowards(moveDir);
-                        }
-
-                        float hop = Mathf.Abs(Mathf.Sin(currentProgress * Mathf.PI)) * _moveHopHeight;
-                        token.transform.position = Vector3.Lerp(segFrom, segTo, segFraction) + (Vector3.up * hop);
-
-                        int stepThreshold = Mathf.FloorToInt(currentProgress);
-                        while (lastBouncedStep < stepThreshold && lastBouncedStep < forwardSteps)
-                        {
-                            lastBouncedStep++;
-                            bool isLanding = (lastBouncedStep == forwardSteps);
-                            _boardPreview.BounceTile(
-                                tileIndices[lastBouncedStep],
-                                isLanding ? _moveLandingBounceStrength : _movePassBounceStrength);
-                        }
-
-                        yield return null;
-                    }
-
-                    token.transform.position = waypoints[forwardSteps];
+                    yield return StartCoroutine(hopRoutine);
                     _boardPreview.SetPlayerTile(originalMovement.PlayerIndex, targetTile);
                     _lobby.RefreshRestingTokenPositions();
-                    while (lastBouncedStep < forwardSteps)
-                    {
-                        lastBouncedStep++;
-                        bool isLanding = (lastBouncedStep == forwardSteps);
-                        _boardPreview.BounceTile(
-                            tileIndices[lastBouncedStep],
-                            isLanding ? _moveLandingBounceStrength : _movePassBounceStrength);
-                    }
-
-                    if (_moveLandingSettleDuration > 0f)
-                    {
-                        yield return new WaitForSeconds(_moveLandingSettleDuration);
-                    }
                 }
             }
 
             _movementRoutine = null;
             _lobby.RefreshMatchHud();
             PresentLandingOutcome(originalMovement.PlayerIndex, targetTile, originalMovement.PassedStart, originalMovement.CashAward, wasRelocated: true);
+        }
+
+        private static int[] BuildStepTilePath(int startTile, int stepCount, int stepDirection, int tileCount)
+        {
+            int[] path = new int[stepCount + 1];
+            for (int i = 0; i <= stepCount; i++)
+            {
+                path[i] = ((startTile + (i * stepDirection)) % tileCount + tileCount) % tileCount;
+            }
+
+            return path;
+        }
+
+        private bool TryAnimateHopPath(
+            CreatureTokenView token,
+            int playerIndex,
+            int[] tileIndices,
+            bool allowExtendedDuration,
+            out IEnumerator routine)
+        {
+            routine = null;
+            if (token == null || tileIndices == null || tileIndices.Length < 2)
+            {
+                return false;
+            }
+
+            int totalSteps = tileIndices.Length - 1;
+            Vector3[] waypoints = new Vector3[tileIndices.Length];
+            for (int i = 0; i < tileIndices.Length; i++)
+            {
+                if (i == 0)
+                {
+                    waypoints[i] = token.transform.position;
+                }
+                else if (i < totalSteps)
+                {
+                    if (!_boardPreview.TryGetTokenCenterPosition(tileIndices[i], out waypoints[i]))
+                    {
+                        waypoints[i] = token.transform.position;
+                    }
+                }
+                else if (!_boardPreview.TryGetTokenPosition(tileIndices[i], playerIndex, out waypoints[i]))
+                {
+                    return false;
+                }
+            }
+
+            routine = HopAlongWaypoints(token, tileIndices, waypoints, allowExtendedDuration);
+            return true;
+        }
+
+        private IEnumerator HopAlongWaypoints(
+            CreatureTokenView token,
+            int[] tileIndices,
+            Vector3[] waypoints,
+            bool allowExtendedDuration)
+        {
+            int totalSteps = tileIndices.Length - 1;
+            _boardPreview.BounceTile(tileIndices[0], _movePushOffStrength);
+
+            float stepPacing = allowExtendedDuration
+                ? Mathf.Max(0.055f, _moveStepDuration * 0.55f)
+                : Mathf.Max(0.04f, _moveStepDuration * 0.50f);
+            float durationCap = allowExtendedDuration && totalSteps > 14
+                ? Mathf.Max(_moveMaxDuration, 2.10f)
+                : _moveMaxDuration;
+            float baseDuration = allowExtendedDuration ? 0.20f : 0.16f;
+            float totalDuration = Mathf.Clamp(baseDuration + (totalSteps * stepPacing), _moveMinDuration, durationCap);
+            float elapsed = 0f;
+            int lastBouncedStep = 0;
+
+            while (elapsed < totalDuration)
+            {
+                elapsed += Time.deltaTime;
+                float t = Mathf.Clamp01(elapsed / totalDuration);
+                float easedT = t * t * (3f - (2f * t));
+                float currentProgress = easedT * totalSteps;
+
+                int segIndex = Mathf.Clamp(Mathf.FloorToInt(currentProgress), 0, totalSteps - 1);
+                float segFraction = currentProgress - segIndex;
+
+                Vector3 segFrom = waypoints[segIndex];
+                Vector3 segTo = waypoints[segIndex + 1];
+                Vector3 moveDir = segTo - segFrom;
+                if (moveDir.sqrMagnitude > 0.0001f)
+                {
+                    token.LookTowards(moveDir);
+                }
+
+                float hop = Mathf.Abs(Mathf.Sin(currentProgress * Mathf.PI)) * _moveHopHeight;
+                token.transform.position = Vector3.Lerp(segFrom, segTo, segFraction) + (Vector3.up * hop);
+
+                int stepThreshold = Mathf.FloorToInt(currentProgress);
+                while (lastBouncedStep < stepThreshold && lastBouncedStep < totalSteps)
+                {
+                    lastBouncedStep++;
+                    bool isLanding = lastBouncedStep == totalSteps;
+                    _boardPreview.BounceTile(
+                        tileIndices[lastBouncedStep],
+                        isLanding ? _moveLandingBounceStrength : _movePassBounceStrength);
+                }
+
+                yield return null;
+            }
+
+            token.transform.position = waypoints[totalSteps];
+            while (lastBouncedStep < totalSteps)
+            {
+                lastBouncedStep++;
+                bool isLanding = lastBouncedStep == totalSteps;
+                _boardPreview.BounceTile(
+                    tileIndices[lastBouncedStep],
+                    isLanding ? _moveLandingBounceStrength : _movePassBounceStrength);
+            }
+
+            if (_moveLandingSettleDuration > 0f)
+            {
+                yield return new WaitForSeconds(_moveLandingSettleDuration);
+            }
         }
 
         private void PresentLandingOutcome(int playerIndex, int currentTile, bool passedStart, int cashAward, bool wasRelocated)

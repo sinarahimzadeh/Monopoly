@@ -115,6 +115,99 @@ namespace Ropoly.Tests.EditMode
             Assert.That(SimpleBotBrain.DecideNextAction(session).Kind, Is.EqualTo(BotActionKind.RejectTrade));
         }
 
+        [Test]
+        public void SimpleBotBrain_CompletesSetAndBuildsHousesAsapAcrossOwnedCities()
+        {
+            BoardSnapshot board = new BoardSnapshot(
+                schemaVersion: 1,
+                boardId: "bot-upgrade-test",
+                displayName: "Bot Upgrade Test",
+                countries: new[]
+                {
+                    new CountrySnapshot(
+                        "country-a",
+                        "Country A",
+                        2,
+                        10000,
+                        2024,
+                        "Test",
+                        "#FF0000",
+                        new[] { "city-1", "city-2" }),
+                },
+                cities: new[]
+                {
+                    new CitySnapshot("city-1", "City 1", 100, 50, 50, new[] { 10, 30, 90, 160, 250, 400 }),
+                    new CitySnapshot("city-2", "City 2", 100, 50, 50, new[] { 10, 30, 90, 160, 250, 400 }),
+                },
+                airports: new AirportSnapshot[0],
+                utilities: new UtilitySnapshot[0],
+                specialSpaces: new[]
+                {
+                    new SpecialSpaceSnapshot("start", "Start", SpecialSpaceKind.Start, string.Empty, 0),
+                },
+                tiles: new[]
+                {
+                    new BoardTileSnapshot(0, BoardTileKind.Special, "start"),
+                    new BoardTileSnapshot(1, BoardTileKind.City, "city-1"),
+                    new BoardTileSnapshot(2, BoardTileKind.City, "city-2"),
+                });
+
+            var session = new LocalMatchSession(
+                playerCount: 2,
+                startingCash: 250,
+                availableCreatureIds: CreatureIds,
+                board: board);
+            session.TrySetPlayerBot(0, true);
+            session.TrySetPlayerBot(1, false);
+            session.TrySelectCreature(0, "pip");
+            session.TrySelectCreature(1, "bubu");
+            session.TryStartMatch();
+
+            // Bot owns city-1 (via first roll) and has only $110 cash when landing on city-2 ($100 -> leaves $10)
+            Assert.That(session.TryRollDice(new FixedDiceRollSource(1, 2), out _), Is.True); // 3 % 3 = 0 -> oops roll 1+3=4 -> 1
+            // Reset clean: roll 1 + 1 = 2 -> buy city-2 first ($250 - $100 = $150)
+            // Roll 1 + 1 = 2 -> buy city-2, then advance to P1, then back to P0 to buy city-1
+            Assert.That(session.TryBeginMovement(out _), Is.True);
+            Assert.That(session.TryCompleteMovement(), Is.True);
+            Assert.That(session.TryAdvanceTurn(), Is.True);
+            Assert.That(session.TryRollDice(new FixedDiceRollSource(1, 2), out _), Is.True);
+            Assert.That(session.TryBeginMovement(out _), Is.True);
+            Assert.That(session.TryCompleteMovement(), Is.True);
+            Assert.That(session.TryAdvanceTurn(), Is.True);
+
+            // P0 is at tile 0 (Start) after 1st move -> wait: 3 tiles, roll 1+1 = 2 -> lands on city-2
+            Assert.That(session.TryRollDice(new FixedDiceRollSource(1, 1), out _), Is.True);
+            Assert.That(session.TryBeginMovement(out _), Is.True);
+            Assert.That(session.TryCompleteMovement(), Is.True);
+            Assert.That(session.TryPurchaseCurrentProperty(), Is.EqualTo(PropertyPurchaseResult.Success));
+            Assert.That(session.TryAdvanceTurn(), Is.True);
+
+            Assert.That(session.TryRollDice(new FixedDiceRollSource(1, 2), out _), Is.True);
+            Assert.That(session.TryBeginMovement(out _), Is.True);
+            Assert.That(session.TryCompleteMovement(), Is.True);
+            Assert.That(session.TryAdvanceTurn(), Is.True);
+
+            // P0 now has $350 (250 - 100 + 200 Start), set to $105 cash scenario? Even with $350, rolls 1+1=2 from tile 2 -> tile 1 (city-1)!
+            Assert.That(session.TryRollDice(new FixedDiceRollSource(1, 1), out _), Is.True);
+            Assert.That(session.TryBeginMovement(out _), Is.True);
+            Assert.That(session.TryCompleteMovement(), Is.True);
+
+            // Bot chooses to buy city-1 to complete the set!
+            BotDecision buyDecision = SimpleBotBrain.DecideNextAction(session);
+            Assert.That(buyDecision.Kind, Is.EqualTo(BotActionKind.PurchaseProperty));
+            Assert.That(session.TryPurchaseCurrentProperty(), Is.EqualTo(PropertyPurchaseResult.Success));
+
+            // Immediately in AwaitingTurnEnd (even with pendingUpgradeTileIndex == -1!), bot builds houses across the set ASAP!
+            BotDecision firstUpgrade = SimpleBotBrain.DecideNextAction(session, pendingUpgradeTileIndex: -1);
+            Assert.That(firstUpgrade.Kind, Is.EqualTo(BotActionKind.UpgradeProperty));
+            Assert.That(session.TryUpgradeProperty(firstUpgrade.IntValue), Is.EqualTo(PropertyUpgradeResult.Success));
+
+            BotDecision secondUpgrade = SimpleBotBrain.DecideNextAction(session, pendingUpgradeTileIndex: -1);
+            Assert.That(secondUpgrade.Kind, Is.EqualTo(BotActionKind.UpgradeProperty));
+            Assert.That(secondUpgrade.IntValue, Is.Not.EqualTo(firstUpgrade.IntValue)); // Even build onto sister city
+            Assert.That(session.TryUpgradeProperty(secondUpgrade.IntValue), Is.EqualTo(PropertyUpgradeResult.Success));
+        }
+
         private static LocalMatchSession CreateStartedBoardSession(
             int startingCash,
             bool p0Bot,

@@ -47,7 +47,7 @@ namespace Ropoly.Core.Match
     public static class SimpleBotBrain
     {
         private const int MinimumBuyCashReserve = 100;
-        private const int MinimumUpgradeCashReserve = 220;
+        private const int MinimumUpgradeCashReserve = 25;
         private const int MinimumBailCashThreshold = 250;
         private const int MinimumAuctionReserve = 80;
 
@@ -114,6 +114,14 @@ namespace Ropoly.Core.Match
                             return new BotDecision(BotActionKind.PayDetentionBail, botIndex);
                         }
                     }
+                    else
+                    {
+                        int preRollUpgradeTile = FindBestUpgradeTile(session, botIndex, active.Cash, pendingUpgradeTileIndex);
+                        if (preRollUpgradeTile >= 0)
+                        {
+                            return new BotDecision(BotActionKind.UpgradeProperty, botIndex, preRollUpgradeTile);
+                        }
+                    }
 
                     return new BotDecision(BotActionKind.RollDice, botIndex);
 
@@ -130,12 +138,10 @@ namespace Ropoly.Core.Match
                     return DecideDebtAction(session, botIndex);
 
                 case TurnPhase.AwaitingTurnEnd:
-                    if (pendingUpgradeTileIndex >= 0 &&
-                        session.CanUpgradeProperty(pendingUpgradeTileIndex, out _) &&
-                        session.TryGetPropertyAt(pendingUpgradeTileIndex, out PropertyState upgradeProp) &&
-                        active.Cash - upgradeProp.UpgradeCost >= MinimumUpgradeCashReserve)
+                    int upgradeTile = FindBestUpgradeTile(session, botIndex, active.Cash, pendingUpgradeTileIndex);
+                    if (upgradeTile >= 0)
                     {
-                        return new BotDecision(BotActionKind.UpgradeProperty, botIndex, pendingUpgradeTileIndex);
+                        return new BotDecision(BotActionKind.UpgradeProperty, botIndex, upgradeTile);
                     }
 
                     if (turn.CanRollAgain)
@@ -150,6 +156,72 @@ namespace Ropoly.Core.Match
             }
         }
 
+        private static int FindBestUpgradeTile(
+            LocalMatchSession session,
+            int botIndex,
+            int botCash,
+            int preferredTileIndex)
+        {
+            IReadOnlyList<PropertyState> owned = session.GetPropertiesOwnedBy(botIndex);
+            PropertyState best = null;
+
+            for (int i = 0; i < owned.Count; i++)
+            {
+                PropertyState candidate = owned[i];
+                if (candidate.Kind != BoardTileKind.City ||
+                    !session.CanUpgradeProperty(candidate.TileIndex, out _))
+                {
+                    continue;
+                }
+
+                if (botCash - candidate.UpgradeCost < MinimumUpgradeCashReserve)
+                {
+                    continue;
+                }
+
+                if (IsBetterUpgradeCandidate(candidate, best, preferredTileIndex))
+                {
+                    best = candidate;
+                }
+            }
+
+            return best != null ? best.TileIndex : -1;
+        }
+
+        private static bool IsBetterUpgradeCandidate(
+            PropertyState candidate,
+            PropertyState currentBest,
+            int preferredTileIndex)
+        {
+            if (currentBest == null)
+            {
+                return true;
+            }
+
+            // Build evenly / raise lower-level properties first so sets gain momentum ASAP.
+            if (candidate.UpgradeLevel != currentBest.UpgradeLevel)
+            {
+                return candidate.UpgradeLevel < currentBest.UpgradeLevel;
+            }
+
+            if (candidate.UpgradeCost != currentBest.UpgradeCost)
+            {
+                return candidate.UpgradeCost > currentBest.UpgradeCost;
+            }
+
+            if (candidate.TileIndex == preferredTileIndex)
+            {
+                return true;
+            }
+
+            if (currentBest.TileIndex == preferredTileIndex)
+            {
+                return false;
+            }
+
+            return candidate.TileIndex < currentBest.TileIndex;
+        }
+
         private static bool ShouldPurchaseProperty(
             LocalMatchSession session,
             PlayerState player,
@@ -160,20 +232,22 @@ namespace Ropoly.Core.Match
                 return false;
             }
 
-            if (player.Cash - offer.PurchasePrice >= MinimumBuyCashReserve)
-            {
-                return true;
-            }
-
-            // Willing to stretch budget slightly if we already own a matching country tile
             if (session.TryGetPropertyAt(offer.TileIndex, out PropertyState property) &&
-                !string.IsNullOrEmpty(property.CountryId) &&
-                OwnsAnyPropertyInCountry(session, offer.PlayerIndex, property.CountryId))
+                !string.IsNullOrEmpty(property.CountryId))
             {
-                return player.Cash - offer.PurchasePrice >= 20;
+                if (WouldCompleteCountrySet(session, offer.PlayerIndex, property.CountryId, property.TileIndex))
+                {
+                    // Stretch down to $0 remaining cash to complete a full color set ASAP.
+                    return true;
+                }
+
+                if (OwnsAnyPropertyInCountry(session, offer.PlayerIndex, property.CountryId))
+                {
+                    return player.Cash - offer.PurchasePrice >= 15;
+                }
             }
 
-            return false;
+            return player.Cash - offer.PurchasePrice >= MinimumBuyCashReserve;
         }
 
         private static BotDecision DecideDebtAction(LocalMatchSession session, int botIndex)
@@ -231,11 +305,13 @@ namespace Ropoly.Core.Match
                     continue;
                 }
 
-                double multiplier = hasCountrySynergy && OwnsAnyPropertyInCountry(session, i, property.CountryId)
-                    ? 1.15
-                    : 0.85;
+                bool completesSet = hasCountrySynergy &&
+                                    WouldCompleteCountrySet(session, i, property.CountryId, property.TileIndex);
+                bool sharesCountry = hasCountrySynergy && OwnsAnyPropertyInCountry(session, i, property.CountryId);
+                double multiplier = completesSet ? 1.55 : (sharesCountry ? 1.25 : 0.85);
+                int reserve = completesSet ? 20 : (sharesCountry ? 50 : MinimumAuctionReserve);
                 int valuation = Math.Max(40, (int)Math.Round(auction.BasePrice * multiplier));
-                int maxAffordable = Math.Max(0, player.Cash - MinimumAuctionReserve);
+                int maxAffordable = Math.Max(0, player.Cash - reserve);
                 int maxBid = Math.Min(valuation, maxAffordable);
 
                 int nextBid = auction.CurrentBid <= 0
@@ -298,6 +374,35 @@ namespace Ropoly.Core.Match
             return new BotDecision(
                 accept ? BotActionKind.AcceptTrade : BotActionKind.RejectTrade,
                 trade.TargetPlayerIndex);
+        }
+
+        private static bool WouldCompleteCountrySet(
+            LocalMatchSession session,
+            int playerIndex,
+            string countryId,
+            int acquiredTileIndex)
+        {
+            if (string.IsNullOrEmpty(countryId))
+            {
+                return false;
+            }
+
+            IReadOnlyList<PropertyState> countryProperties = session.GetPropertiesInCountry(countryId);
+            if (countryProperties.Count == 0)
+            {
+                return false;
+            }
+
+            for (int i = 0; i < countryProperties.Count; i++)
+            {
+                PropertyState item = countryProperties[i];
+                if (item.TileIndex != acquiredTileIndex && item.OwnerPlayerIndex != playerIndex)
+                {
+                    return false;
+                }
+            }
+
+            return true;
         }
 
         private static bool OwnsAnyPropertyInCountry(LocalMatchSession session, int playerIndex, string countryId)
