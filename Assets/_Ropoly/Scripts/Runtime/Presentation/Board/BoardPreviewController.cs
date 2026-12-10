@@ -2218,8 +2218,11 @@ namespace Ropoly.Presentation.Board
 
             bool horizontalTile = tileIndex < 10 || (tileIndex > 20 && tileIndex < 30);
             float cardLength = _theme.CornerSize - _theme.TileGap;
-            float colorBarOffset = (cardLength * 0.5f) - 0.24f - 0.04f;
-            Vector3 lotOffset = (inward * colorBarOffset) + new Vector3(0f, 0.37f, 0f);
+            // Place structures cleanly along the inner strip of the tile (between the country flag and inner rim),
+            // sitting flush on top of the tile surface (y = 0.24 + TileDepth * 0.5 = 0.33).
+            float innerStripOffset = (cardLength * 0.5f) - 0.19f;
+            float surfaceTopY = 0.24f + (_theme.TileDepth * 0.5f) + 0.002f;
+            Vector3 lotOffset = (inward * innerStripOffset) + new Vector3(0f, surfaceTopY, 0f);
 
             GameObject lotObject = new GameObject("PropertyStructures");
             PropertyStructureView structureView = lotObject.AddComponent<PropertyStructureView>();
