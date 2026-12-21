@@ -20,13 +20,13 @@ namespace Ropoly.Multiplayer
     [DisallowMultipleComponent]
     public sealed class OnlineMenuPresenter : MonoBehaviour
     {
-        private static readonly Color Backdrop = new(0.032f, 0.018f, 0.075f, 0.90f);
-        private static readonly Color Panel = new(0.082f, 0.052f, 0.165f, 0.94f);
-        private static readonly Color PanelLight = new(0.149f, 0.106f, 0.278f, 0.96f);
-        private static readonly Color Purple = new(0.427f, 0.231f, 0.878f, 1f);
-        private static readonly Color Mint = new(0.360f, 0.895f, 0.835f, 1f);
-        private static readonly Color Emerald = new(0.071f, 0.561f, 0.580f, 1f);
-        private static readonly Color Pink = new(0.784f, 0.137f, 0.282f, 1f);
+        private static readonly Color Backdrop = RopolyUiTheme.Backdrop;
+        private static readonly Color Panel = RopolyUiTheme.PanelBackground;
+        private static readonly Color PanelLight = RopolyUiTheme.SecondaryActionColor;
+        private static readonly Color Purple = RopolyUiTheme.PrimaryActionColor;
+        private static readonly Color Mint = RopolyUiTheme.MintAccent;
+        private static readonly Color Emerald = RopolyUiTheme.PositiveActionColor;
+        private static readonly Color Pink = RopolyUiTheme.DangerActionColor;
 
         private OnlineGameService _service;
         private TMP_FontAsset _font;
@@ -121,6 +121,11 @@ namespace Ropoly.Multiplayer
             }
 
             RopolyUiTheme.ApplyButton(onlineButton, RopolyUiTheme.PositiveActionColor);
+            RopolyUiTheme.ApplyButton(localPlayButtonObject.GetComponent<Button>(), RopolyUiTheme.Brass);
+            if (localLabel != null)
+            {
+                localLabel.color = RopolyUiTheme.SubPanelBackground;
+            }
 
             BuildOverlay(canvasTransform);
             _service.ConnectionStateChanged += HandleConnectionStateChanged;

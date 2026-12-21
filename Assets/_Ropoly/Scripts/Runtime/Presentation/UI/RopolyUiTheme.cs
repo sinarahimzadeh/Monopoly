@@ -4,25 +4,23 @@ using UnityEngine.UI;
 
 namespace Ropoly.Presentation.UI
 {
-    /// <summary>
-    /// Shared modern midnight-glass UI palette, crisp SDF squircle/pill 9-slice sprites,
-    /// and consistent styling helpers across menus, HUD, and modals.
-    /// </summary>
     public static class RopolyUiTheme
     {
-        public static readonly Color PanelBackground = new Color(0.082f, 0.052f, 0.165f, 0.92f);
-        public static readonly Color SubPanelBackground = new Color(0.056f, 0.036f, 0.118f, 0.86f);
-        public static readonly Color CardBackground = new Color(0.128f, 0.088f, 0.248f, 0.94f);
-        public static readonly Color ActiveCardBackground = new Color(0.218f, 0.152f, 0.405f, 1f);
-        public static readonly Color DisabledCardBackground = new Color(0.072f, 0.050f, 0.145f, 0.82f);
-
-        public static readonly Color PrimaryActionColor = new Color(0.427f, 0.231f, 0.878f, 1f);
-        public static readonly Color PositiveActionColor = new Color(0.071f, 0.561f, 0.580f, 1f);
-        public static readonly Color SecondaryActionColor = new Color(0.149f, 0.106f, 0.278f, 0.96f);
-        public static readonly Color TradeActionColor = new Color(0.784f, 0.478f, 0.098f, 1f);
-        public static readonly Color DangerActionColor = new Color(0.784f, 0.137f, 0.282f, 1f);
-        public static readonly Color MintAccent = new Color(0.360f, 0.895f, 0.835f, 1f);
-        public static readonly Color MutedTextColor = new Color(0.68f, 0.64f, 0.82f, 1f);
+        public static readonly Color PanelBackground = new Color32(20, 43, 61, 255);
+        public static readonly Color SubPanelBackground = new Color32(11, 30, 46, 255);
+        public static readonly Color CardBackground = new Color32(32, 62, 82, 255);
+        public static readonly Color ActiveCardBackground = new Color32(23, 99, 100, 255);
+        public static readonly Color DisabledCardBackground = new Color32(20, 45, 64, 255);
+        public static readonly Color PrimaryActionColor = new Color32(36, 103, 161, 255);
+        public static readonly Color PositiveActionColor = new Color32(8, 117, 97, 255);
+        public static readonly Color SecondaryActionColor = new Color32(41, 75, 97, 255);
+        public static readonly Color TradeActionColor = new Color32(154, 88, 27, 255);
+        public static readonly Color DangerActionColor = new Color32(178, 56, 73, 255);
+        public static readonly Color MintAccent = new Color32(107, 226, 195, 255);
+        public static readonly Color MutedTextColor = new Color32(172, 195, 210, 255);
+        public static readonly Color Brass = new Color32(255, 203, 116, 255);
+        public static readonly Color Paper = new Color32(255, 244, 217, 255);
+        public static readonly Color Backdrop = new Color32(6, 19, 31, 230);
 
         private static Sprite _panelSprite;
         private static Sprite _cardSprite;
@@ -32,10 +30,10 @@ namespace Ropoly.Presentation.UI
         public static Sprite PanelSprite =>
             _panelSprite ??= CreateCrispRoundedSprite(
                 size: 256,
-                cornerRadius: 40f,
+                cornerRadius: 30f,
                 sliceBorder: 46,
-                topBrightness: 1.0f,
-                bottomBrightness: 0.97f,
+                topBrightness: 0.965f,
+                bottomBrightness: 0.88f,
                 rimBoost: 1.40f,
                 rimStrength: 0.20f,
                 borderWidth: 2.2f);
@@ -43,10 +41,10 @@ namespace Ropoly.Presentation.UI
         public static Sprite CardSprite =>
             _cardSprite ??= CreateCrispRoundedSprite(
                 size: 192,
-                cornerRadius: 28f,
+                cornerRadius: 20f,
                 sliceBorder: 34,
-                topBrightness: 1.0f,
-                bottomBrightness: 0.975f,
+                topBrightness: 0.965f,
+                bottomBrightness: 0.91f,
                 rimBoost: 1.42f,
                 rimStrength: 0.22f,
                 borderWidth: 2.0f);
@@ -54,10 +52,10 @@ namespace Ropoly.Presentation.UI
         public static Sprite ButtonSprite =>
             _buttonSprite ??= CreateCrispRoundedSprite(
                 size: 192,
-                cornerRadius: 24f,
+                cornerRadius: 18f,
                 sliceBorder: 30,
                 topBrightness: 1.01f,
-                bottomBrightness: 0.955f,
+                bottomBrightness: 0.86f,
                 rimBoost: 1.28f,
                 rimStrength: 0.22f,
                 borderWidth: 2.0f);
@@ -65,10 +63,10 @@ namespace Ropoly.Presentation.UI
         public static Sprite PillSprite =>
             _pillSprite ??= CreateCrispRoundedSprite(
                 size: 192,
-                cornerRadius: 32f,
+                cornerRadius: 22f,
                 sliceBorder: 38,
                 topBrightness: 1.01f,
-                bottomBrightness: 0.955f,
+                bottomBrightness: 0.86f,
                 rimBoost: 1.28f,
                 rimStrength: 0.22f,
                 borderWidth: 2.0f);
@@ -137,7 +135,7 @@ namespace Ropoly.Presentation.UI
             button.transition = Selectable.Transition.ColorTint;
             ColorBlock colors = button.colors;
             colors.normalColor = Color.white;
-            colors.highlightedColor = new Color(1f, 1f, 1f, 1f);
+            colors.highlightedColor = new Color(1.16f, 1.16f, 1.16f, 1f);
             colors.pressedColor = new Color(0.84f, 0.85f, 0.90f, 1f);
             colors.selectedColor = Color.white;
             colors.disabledColor = new Color(0.55f, 0.56f, 0.65f, 0.65f);

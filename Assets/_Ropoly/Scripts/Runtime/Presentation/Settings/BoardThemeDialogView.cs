@@ -11,7 +11,7 @@ namespace Ropoly.Presentation.Settings
     [DisallowMultipleComponent]
     public sealed class BoardThemeDialogView : MonoBehaviour
     {
-        private static readonly Color BackdropColor = new(0.032f, 0.018f, 0.075f, 0.28f);
+        private static readonly Color BackdropColor = new(0.024f, 0.075f, 0.122f, 0.28f);
 
         private TMP_FontAsset _font;
         private BoardPreviewController _boardPreview;

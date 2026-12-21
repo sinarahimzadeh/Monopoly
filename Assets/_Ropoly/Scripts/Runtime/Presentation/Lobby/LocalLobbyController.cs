@@ -683,6 +683,13 @@ namespace Ropoly.Presentation.Lobby
             Transform canvasTransform = _matchHudPanel != null ? _matchHudPanel.transform.parent : null;
             if (canvasTransform != null)
             {
+                // Fit the two side rails and all game dialogs inside the shorter screen dimension.
+                CanvasScaler scaler = canvasTransform.GetComponent<CanvasScaler>();
+                if (scaler != null)
+                {
+                    scaler.screenMatchMode = CanvasScaler.ScreenMatchMode.Expand;
+                }
+
                 HidePrototypeObject(canvasTransform, "BoardContentPanel");
                 HidePrototypeObject(canvasTransform, "ValueOrderPanel");
                 HidePrototypeObject(canvasTransform, "Footer");
@@ -698,6 +705,14 @@ namespace Ropoly.Presentation.Lobby
                     }
 
                     HidePrototypeObject(header, "PreviewBadge");
+                    TMP_Text wordmark = header.Find("Logo")?.GetComponent<TMP_Text>();
+                    if (wordmark != null)
+                    {
+                        wordmark.color = RopolyUiTheme.Paper;
+                        wordmark.fontSize = 27f;
+                        wordmark.characterSpacing = 7f;
+                        wordmark.rectTransform.anchoredPosition = new Vector2(114f, 0f);
+                    }
 
                     Transform backButtonTransform = header.Find("BackToMenuButton");
                     if (backButtonTransform != null && backButtonTransform is RectTransform backRect)
@@ -712,10 +727,15 @@ namespace Ropoly.Presentation.Lobby
                         TMP_Text backLabel = backButtonTransform.GetComponentInChildren<TMP_Text>(true);
                         if (backLabel != null)
                         {
+                            backLabel.enableAutoSizing = false;
                             backLabel.fontSize = 13f;
                         }
 
                         EnsureHeaderButtons(header, backButtonTransform.gameObject, backRect);
+                        PlaceHeaderAction(backRect, 0, 0);
+                        PlaceHeaderAction(_boardThemeButton.transform as RectTransform, 1, 0);
+                        PlaceHeaderAction(_settingsHeaderButton.transform as RectTransform, 0, 1);
+                        PlaceHeaderAction(_chatHeaderButton.transform as RectTransform, 1, 1);
                     }
                 }
             }
@@ -740,6 +760,7 @@ namespace Ropoly.Presentation.Lobby
                     }
 
                     HidePrototypeObject(lobbyPanel, "Footnote");
+                    StyleSelectionPanel(lobbyPanel);
                 }
             }
 
@@ -764,8 +785,8 @@ namespace Ropoly.Presentation.Lobby
                 RectTransform hudRect = _matchHudPanel.transform as RectTransform;
                 if (hudRect != null)
                 {
-                    hudRect.sizeDelta = new Vector2(338f, 636f);
-                    hudRect.anchoredPosition = new Vector2(-190f, 124f);
+                    hudRect.sizeDelta = new Vector2(338f, 590f);
+                    hudRect.anchoredPosition = new Vector2(-190f, 120f);
                 }
 
                 Transform title = _matchHudPanel.transform.Find("Title");
@@ -776,6 +797,10 @@ namespace Ropoly.Presentation.Lobby
                     titleRect.pivot = new Vector2(0.5f, 0.5f);
                     titleRect.anchoredPosition = new Vector2(0f, -24f);
                     titleRect.sizeDelta = new Vector2(298f, 32f);
+                    TMP_Text heading = title.GetComponent<TMP_Text>();
+                    heading.color = RopolyUiTheme.Paper;
+                    heading.fontSize = 19f;
+                    heading.characterSpacing = 4f;
                 }
 
                 Transform status = _matchHudPanel.transform.Find("Status");
@@ -793,9 +818,9 @@ namespace Ropoly.Presentation.Lobby
                     TMP_Text statusText = status.GetComponent<TMP_Text>();
                     if (statusText != null)
                     {
-                        statusText.text = "TAP A PLAYER TO TRADE";
-                        statusText.fontSize = 11f;
-                        statusText.color = RopolyUiTheme.MintAccent;
+                        statusText.text = "Select a player to trade";
+                        statusText.fontSize = 14f;
+                        statusText.color = RopolyUiTheme.MutedTextColor;
                         _hudStatusText = statusText;
                     }
                 }
@@ -814,12 +839,75 @@ namespace Ropoly.Presentation.Lobby
                     rowRect.anchorMin = new Vector2(0.5f, 1f);
                     rowRect.anchorMax = new Vector2(0.5f, 1f);
                     rowRect.pivot = new Vector2(0.5f, 0.5f);
-                    rowRect.sizeDelta = new Vector2(298f, 56f);
-                    rowRect.anchoredPosition = new Vector2(0f, -126f - (index * 60f));
+                    rowRect.sizeDelta = new Vector2(298f, 64f);
+                    rowRect.anchoredPosition = new Vector2(0f, -133f - (index * 71f));
                 }
 
                 _hudRows[index].SetTurnActive(false);
             }
+        }
+
+        private static void PlaceHeaderAction(RectTransform rect, int column, int row)
+        {
+            rect.anchorMin = rect.anchorMax = Vector2.one;
+            rect.pivot = new Vector2(0.5f, 0.5f);
+            rect.anchoredPosition = new Vector2(-105f - 172f * column, -38f - row * 46f);
+            rect.sizeDelta = new Vector2(164f, 38f);
+        }
+
+        private void StyleSelectionPanel(Transform panel)
+        {
+            Image scrim = _lobbyOverlay.GetComponent<Image>();
+            if (scrim != null)
+            {
+                scrim.sprite = null;
+                scrim.color = RopolyUiTheme.Backdrop;
+                scrim.rectTransform.offsetMax = Vector2.zero;
+                scrim.transform.parent.Find("Header")?.SetAsLastSibling();
+
+                Texture2D panorama = Resources.Load<Texture2D>("WorldTourPanorama");
+                if (panorama != null && scrim.transform.Find("Panorama") == null)
+                {
+                    var background = new GameObject("Panorama", typeof(RectTransform), typeof(RawImage));
+                    background.transform.SetParent(scrim.transform, false);
+                    background.transform.SetAsFirstSibling();
+                    var image = background.GetComponent<RawImage>();
+                    image.texture = panorama;
+                    image.color = new Color32(108, 132, 150, 255);
+                    image.raycastTarget = false;
+                    var fitter = background.AddComponent<AspectRatioFitter>();
+                    fitter.aspectRatio = (float)panorama.width / panorama.height;
+                    fitter.aspectMode = AspectRatioFitter.AspectMode.EnvelopeParent;
+                }
+            }
+
+            TMP_Text title = panel.Find("Title").GetComponent<TMP_Text>();
+            title.text = "Choose your crew";
+            title.color = RopolyUiTheme.Paper;
+            title.fontSize = 41f;
+            title.alignment = TextAlignmentOptions.Left;
+            title.rectTransform.anchoredPosition = new Vector2(-180f, 358f);
+            HidePrototypeObject(panel, "Subtitle");
+
+            TMP_Text count = panel.Find("PlayerCountLabel").GetComponent<TMP_Text>();
+            count.rectTransform.anchoredPosition = new Vector2(-465f, 292f);
+            count.alignment = TextAlignmentOptions.Left;
+            count.fontSize = 16f;
+            count.color = RopolyUiTheme.MutedTextColor;
+            foreach (PlayerCountOptionView option in _playerCountOptions)
+            {
+                ((RectTransform)option.transform).anchoredPosition =
+                    new Vector2(-395f + 70f * (option.PlayerCount - 2), 292f);
+            }
+            ((RectTransform)_addBotButton.transform).anchoredPosition = new Vector2(335f, 292f);
+            ((RectTransform)_removeBotButton.transform).anchoredPosition = new Vector2(473f, 292f);
+
+            _selectionPrompt.color = RopolyUiTheme.Brass;
+            _selectionPrompt.fontSize = 18f;
+            _readyStatus.color = RopolyUiTheme.MintAccent;
+            _readyStatus.alignment = TextAlignmentOptions.Left;
+            _readyStatus.rectTransform.anchoredPosition = new Vector2(-350f, -310f);
+            _readyStatus.rectTransform.sizeDelta = new Vector2(360f, 50f);
         }
 
         private void EnsureHudLogDrawer()
@@ -855,7 +943,7 @@ namespace Ropoly.Presentation.Lobby
             logRect.anchorMax = new Vector2(0.5f, 1f);
             logRect.pivot = new Vector2(0.5f, 1f);
             logRect.anchoredPosition = new Vector2(0f, -96f);
-            logRect.sizeDelta = new Vector2(298f, 246f);
+            logRect.sizeDelta = new Vector2(298f, 282f);
             RopolyUiTheme.ApplyCard(logPanel.GetComponent<Image>(), RopolyUiTheme.SubPanelBackground);
 
             GameObject viewport = new GameObject("Viewport", typeof(RectTransform), typeof(Image), typeof(RectMask2D));
@@ -1610,7 +1698,7 @@ namespace Ropoly.Presentation.Lobby
             }
 
             UpdateGroupChatHeaderContext();
-            _groupChat.AppendSystemMessage("MATCH STARTED  •  GOOD LUCK EVERYONE!");
+            _groupChat.AppendSystemMessage("Match started. Good luck, everyone!");
             _groupChat.SetVisible(true, expanded: true);
         }
 
@@ -1762,7 +1850,7 @@ namespace Ropoly.Presentation.Lobby
             panelRect.anchorMin = new Vector2(1f, 0.5f);
             panelRect.anchorMax = new Vector2(1f, 0.5f);
             panelRect.pivot = new Vector2(0.5f, 0.5f);
-            panelRect.anchoredPosition = new Vector2(-190f, -342f);
+            panelRect.anchoredPosition = new Vector2(-190f, -326f);
             panelRect.sizeDelta = new Vector2(338f, 268f);
             RopolyUiTheme.ApplyPanel(panel.GetComponent<Image>(), RopolyUiTheme.PanelBackground);
 
@@ -1770,7 +1858,7 @@ namespace Ropoly.Presentation.Lobby
                 TextAlignmentOptions.Left, new Vector2(-28f, 111f), new Vector2(238f, 22f), Color.white, font);
             _myPropertiesCountText = CreatePanelLabel(panel.transform, "Count", "0", 14f, FontStyles.Bold,
                 TextAlignmentOptions.Right, new Vector2(124f, 111f), new Vector2(54f, 22f), RopolyUiTheme.MintAccent, font);
-            CreatePanelLabel(panel.transform, "Hint", "TAP A PROPERTY OR BOARD TILE", 9.5f, FontStyles.Bold,
+            CreatePanelLabel(panel.transform, "Hint", "Select a property or board tile", 13f, FontStyles.Normal,
                 TextAlignmentOptions.Left, new Vector2(0f, 92f), new Vector2(298f, 15f), RopolyUiTheme.MutedTextColor, font);
 
             GameObject listPanel = new GameObject("PropertiesScroll", typeof(RectTransform), typeof(CanvasRenderer), typeof(Image), typeof(ScrollRect));
@@ -1821,7 +1909,7 @@ namespace Ropoly.Presentation.Lobby
             scroll.movementType = ScrollRect.MovementType.Clamped;
 
             _myPropertiesEmptyText = CreatePanelLabel(listPanel.transform, "EmptyLabel",
-                "NO PROPERTIES OWNED YET", 11.5f, FontStyles.Bold,
+                "No properties yet", 16f, FontStyles.Normal,
                 TextAlignmentOptions.Center, Vector2.zero, new Vector2(260f, 36f), RopolyUiTheme.MutedTextColor, font);
 
             _myPropertiesPanel = panel;

@@ -20,14 +20,14 @@ namespace Ropoly.Presentation.Trading
     [DisallowMultipleComponent]
     public sealed class TradeDialogView : MonoBehaviour
     {
-        private static readonly Color BackdropColor = new(0.032f, 0.018f, 0.075f, 0.90f);
-        private static readonly Color PanelColor = new(0.082f, 0.052f, 0.165f, 0.95f);
-        private static readonly Color CardColor = new(0.128f, 0.088f, 0.248f, 0.96f);
-        private static readonly Color CardSelectedColor = new(0.218f, 0.152f, 0.405f, 1f);
-        private static readonly Color PurpleColor = new(0.427f, 0.231f, 0.878f, 1f);
-        private static readonly Color MintColor = new(0.360f, 0.895f, 0.835f, 1f);
-        private static readonly Color CoralColor = new(0.784f, 0.137f, 0.282f, 1f);
-        private static readonly Color GreenColor = new(0.071f, 0.561f, 0.580f, 1f);
+        private static readonly Color BackdropColor = new(0.024f, 0.075f, 0.122f, 0.90f);
+        private static readonly Color PanelColor = RopolyUiTheme.PanelBackground;
+        private static readonly Color CardColor = RopolyUiTheme.CardBackground;
+        private static readonly Color CardSelectedColor = RopolyUiTheme.ActiveCardBackground;
+        private static readonly Color PurpleColor = RopolyUiTheme.PrimaryActionColor;
+        private static readonly Color MintColor = RopolyUiTheme.MintAccent;
+        private static readonly Color CoralColor = RopolyUiTheme.DangerActionColor;
+        private static readonly Color GreenColor = RopolyUiTheme.PositiveActionColor;
 
         private LocalMatchSession _session;
         private LocalLobbyController _lobby;
@@ -230,7 +230,7 @@ namespace Ropoly.Presentation.Trading
                 tradeRect.sizeDelta = new Vector2(264f, 40f);
             }
 
-            RopolyUiTheme.ApplyButton(_hudTradeButton, RopolyUiTheme.TradeActionColor);
+            RopolyUiTheme.ApplyButton(_hudTradeButton, RopolyUiTheme.SecondaryActionColor);
             _hudTradeButton.onClick.AddListener(OnHudTradeClicked);
             _hudTradeButton.gameObject.SetActive(true);
         }

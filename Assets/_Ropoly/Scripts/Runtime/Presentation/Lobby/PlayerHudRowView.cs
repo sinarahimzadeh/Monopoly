@@ -163,6 +163,20 @@ namespace Ropoly.Presentation.Lobby
                 if (_cardImage != null)
                 {
                     RopolyUiTheme.ApplyCard(_cardImage, RopolyUiTheme.CardBackground);
+                    _creatureBody.rectTransform.anchoredPosition = new Vector2(-108f, 0f);
+                    _creatureBody.rectTransform.sizeDelta = new Vector2(46f, 46f);
+                    _playerName.rectTransform.anchoredPosition = new Vector2(-17f, 0f);
+                    _playerName.rectTransform.sizeDelta = new Vector2(122f, 52f);
+                    _playerName.alignment = TextAlignmentOptions.Left;
+                    _playerName.enableAutoSizing = true;
+                    _playerName.fontSizeMin = 11f;
+                    _playerName.fontSizeMax = 16f;
+                    _cashLabel.rectTransform.anchoredPosition = new Vector2(92f, 0f);
+                    _cashLabel.rectTransform.sizeDelta = new Vector2(86f, 40f);
+                    _cashLabel.alignment = TextAlignmentOptions.Right;
+                    _cashLabel.enableAutoSizing = true;
+                    _cashLabel.fontSizeMin = 12f;
+                    _cashLabel.fontSizeMax = 19f;
                 }
             }
 

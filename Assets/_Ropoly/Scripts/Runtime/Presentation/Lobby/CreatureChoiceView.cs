@@ -103,7 +103,7 @@ namespace Ropoly.Presentation.Lobby
             else
             {
                 _background.color = RopolyUiTheme.CardBackground;
-                _stateLabel.text = "AVAILABLE";
+                _stateLabel.text = string.Empty;
                 _stateLabel.color = RopolyUiTheme.MintAccent;
             }
 

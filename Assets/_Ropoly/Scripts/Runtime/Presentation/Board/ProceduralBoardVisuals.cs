@@ -194,7 +194,7 @@ namespace Ropoly.Presentation.Board
                     float dx = Mathf.Max(Mathf.Abs(nx) - 0.78f, 0f);
                     float dy = Mathf.Max(Mathf.Abs(ny) - 0.78f, 0f);
                     float d = Mathf.Sqrt((dx * dx) + (dy * dy));
-                    float a = Mathf.SmoothStep(0.22f, 0f, d) * 0.65f;
+                    float a = Mathf.SmoothStep(0.68f, 0f, d / 0.22f);
                     px[(y * size) + x] = new Color(0.01f, 0.008f, 0.03f, a);
                 }
             }
@@ -493,7 +493,7 @@ namespace Ropoly.Presentation.Board
             _label = GetComponent<TextMeshPro>();
             _label.font = font;
             _label.text = message;
-            _label.fontSize = isDetailed ? 0.50f : 0.64f;
+            _label.fontSize = isDetailed ? 0.34f : 0.44f;
             _label.fontStyle = FontStyles.Bold;
             _label.alignment = TextAlignmentOptions.Center;
             _label.color = color;

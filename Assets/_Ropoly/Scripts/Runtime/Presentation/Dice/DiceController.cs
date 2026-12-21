@@ -2060,7 +2060,7 @@ namespace Ropoly.Presentation.Dice
                 controlsRect.anchorMax = new Vector2(0.5f, 0f);
                 controlsRect.pivot = new Vector2(0.5f, 0f);
                 controlsRect.anchoredPosition = new Vector2(0f, 12f);
-                controlsRect.sizeDelta = new Vector2(298f, 234f);
+                controlsRect.sizeDelta = new Vector2(298f, 182f);
 
                 Image controlsImage = controlsTransform.GetComponent<Image>();
                 if (controlsImage == null)
@@ -2077,7 +2077,9 @@ namespace Ropoly.Presentation.Dice
                 turnRect.anchorMin = new Vector2(0.5f, 1f);
                 turnRect.anchorMax = new Vector2(0.5f, 1f);
                 turnRect.pivot = new Vector2(0.5f, 0.5f);
-                turnRect.anchoredPosition = new Vector2(0f, -20f);
+                _turnLabel.color = RopolyUiTheme.Paper;
+                _turnLabel.fontSize = 19f;
+                turnRect.anchoredPosition = new Vector2(0f, -21f);
                 turnRect.sizeDelta = new Vector2(272f, 24f);
             }
 
@@ -2086,12 +2088,16 @@ namespace Ropoly.Presentation.Dice
                 resultRect.anchorMin = new Vector2(0.5f, 1f);
                 resultRect.anchorMax = new Vector2(0.5f, 1f);
                 resultRect.pivot = new Vector2(0.5f, 0.5f);
-                resultRect.anchoredPosition = new Vector2(0f, -44f);
-                resultRect.sizeDelta = new Vector2(272f, 22f);
+                _resultLabel.color = RopolyUiTheme.MintAccent;
+                _resultLabel.enableAutoSizing = true;
+                _resultLabel.fontSizeMin = 11f;
+                _resultLabel.fontSizeMax = 15f;
+                resultRect.anchoredPosition = new Vector2(0f, -47f);
+                resultRect.sizeDelta = new Vector2(272f, 28f);
             }
 
-            ConfigureActionButtonRect(_primaryButton, 84f);
-            ConfigureActionButtonRect(_secondaryButton, 84f);
+            ConfigureActionButtonRect(_primaryButton, 87f);
+            ConfigureActionButtonRect(_secondaryButton, 87f);
 
             RopolyUiTheme.ApplyButton(_primaryButton, RopolyUiTheme.PrimaryActionColor);
             RopolyUiTheme.ApplyButton(_secondaryButton, RopolyUiTheme.SecondaryActionColor);
@@ -2106,7 +2112,15 @@ namespace Ropoly.Presentation.Dice
                 rect.anchorMax = new Vector2(0.5f, 0f);
                 rect.pivot = new Vector2(0.5f, 0.5f);
                 rect.anchoredPosition = new Vector2(rect.anchoredPosition.x, anchoredY);
-                rect.sizeDelta = new Vector2(rect.sizeDelta.x, 46f);
+                rect.sizeDelta = new Vector2(rect.sizeDelta.x, 50f);
+                TMP_Text label = button.GetComponentInChildren<TMP_Text>(true);
+                label.rectTransform.anchorMin = Vector2.zero;
+                label.rectTransform.anchorMax = Vector2.one;
+                label.rectTransform.offsetMin = new Vector2(6f, 2f);
+                label.rectTransform.offsetMax = new Vector2(-6f, -2f);
+                label.enableAutoSizing = true;
+                label.fontSizeMin = 11f;
+                label.fontSizeMax = 21f;
             }
         }
 
@@ -2124,7 +2138,8 @@ namespace Ropoly.Presentation.Dice
 
             RopolyUiTheme.ApplyButton(
                 _primaryButton,
-                isPurchaseAction ? RopolyUiTheme.PositiveActionColor : RopolyUiTheme.PrimaryActionColor);
+                isPurchaseAction ? RopolyUiTheme.PositiveActionColor : RopolyUiTheme.Brass);
+            _primaryButtonLabel.color = isPurchaseAction ? Color.white : RopolyUiTheme.SubPanelBackground;
 
             RectTransform primaryRect = _primaryButton.transform as RectTransform;
             if (primaryRect != null)

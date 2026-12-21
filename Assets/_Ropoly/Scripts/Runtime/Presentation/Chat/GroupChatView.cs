@@ -31,20 +31,20 @@ namespace Ropoly.Presentation.Chat
     [DisallowMultipleComponent]
     public sealed class GroupChatView : MonoBehaviour
     {
-        private static readonly Color PanelColor = new(0.075f, 0.048f, 0.155f, 0.96f);
-        private static readonly Color HeaderPlateColor = new(0.105f, 0.068f, 0.215f, 0.98f);
-        private static readonly Color FeedBgColor = new(0.055f, 0.036f, 0.115f, 0.90f);
-        private static readonly Color BubbleColor = new(0.138f, 0.098f, 0.268f, 0.96f);
-        private static readonly Color SelfBubbleColor = new(0.175f, 0.125f, 0.345f, 0.98f);
-        private static readonly Color SystemBubbleColor = new(0.105f, 0.080f, 0.205f, 0.85f);
-        private static readonly Color PillInactiveColor = new(0.188f, 0.142f, 0.340f, 1f);
-        private static readonly Color InputBgColor = new(0.118f, 0.084f, 0.232f, 1f);
-        private static readonly Color MintColor = new(0.360f, 0.895f, 0.835f, 1f);
-        private static readonly Color EmeraldColor = new(0.068f, 0.605f, 0.565f, 1f);
+        private static readonly Color PanelColor = RopolyUiTheme.PanelBackground;
+        private static readonly Color HeaderPlateColor = RopolyUiTheme.CardBackground;
+        private static readonly Color FeedBgColor = RopolyUiTheme.SubPanelBackground;
+        private static readonly Color BubbleColor = RopolyUiTheme.CardBackground;
+        private static readonly Color SelfBubbleColor = RopolyUiTheme.ActiveCardBackground;
+        private static readonly Color SystemBubbleColor = RopolyUiTheme.PanelBackground;
+        private static readonly Color PillInactiveColor = RopolyUiTheme.SecondaryActionColor;
+        private static readonly Color InputBgColor = RopolyUiTheme.CardBackground;
+        private static readonly Color MintColor = RopolyUiTheme.MintAccent;
+        private static readonly Color EmeraldColor = RopolyUiTheme.PositiveActionColor;
         private static readonly Color TextLightColor = new(0.94f, 0.95f, 1f, 1f);
-        private static readonly Color TextMutedColor = new(0.70f, 0.67f, 0.85f, 1f);
-        private static readonly Color ScrollTrackColor = new(0.11f, 0.08f, 0.22f, 0.78f);
-        private static readonly Color ScrollHandleColor = new(0.42f, 0.31f, 0.78f, 0.95f);
+        private static readonly Color TextMutedColor = RopolyUiTheme.MutedTextColor;
+        private static readonly Color ScrollTrackColor = RopolyUiTheme.SubPanelBackground;
+        private static readonly Color ScrollHandleColor = RopolyUiTheme.ActiveCardBackground;
 
         private static readonly string[] QuickReactions = { "GG!", "NICE!", "DEAL?", "OOF!" };
 
@@ -316,7 +316,7 @@ namespace Ropoly.Presentation.Chat
             SetRect(
                 _expandedShell.GetComponent<RectTransform>(),
                 new Vector2(0f, 0.5f),
-                new Vector2(198f, 0f),
+                new Vector2(204f, 42f),
                 new Vector2(364f, 540f));
             RopolyUiTheme.ApplyPanel(_expandedShell.GetComponent<Image>(), PanelColor);
 
@@ -753,8 +753,8 @@ namespace Ropoly.Presentation.Chat
                 "SystemText",
                 bubble.transform,
                 entry.Text,
-                10.5f,
-                FontStyles.Bold,
+                14f,
+                FontStyles.Normal,
                 TextAlignmentOptions.Center,
                 Vector2.zero,
                 Vector2.zero,
@@ -853,7 +853,7 @@ namespace Ropoly.Presentation.Chat
                 "Body",
                 bubble.transform,
                 entry.Text,
-                12.5f,
+                15f,
                 FontStyles.Normal,
                 TextAlignmentOptions.TopLeft,
                 Vector2.zero,

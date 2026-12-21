@@ -19,27 +19,27 @@ namespace Ropoly.Presentation.Settings
     [DisallowMultipleComponent]
     public sealed class GameSettingsDialogView : MonoBehaviour
     {
-        private static readonly Color PanelColor = new(0.075f, 0.048f, 0.155f, 0.97f);
-        private static readonly Color HeaderPlateColor = new(0.105f, 0.068f, 0.215f, 0.98f);
-        private static readonly Color CardColor = new(0.138f, 0.098f, 0.268f, 0.96f);
-        private static readonly Color CardDimColor = new(0.112f, 0.078f, 0.218f, 0.92f);
-        private static readonly Color PillActiveColor = new(0.455f, 0.255f, 0.925f, 1f);
-        private static readonly Color PillActiveLockedColor = new(0.365f, 0.215f, 0.760f, 1f);
-        private static readonly Color PillInactiveColor = new(0.188f, 0.142f, 0.340f, 1f);
-        private static readonly Color PillInactiveLockedColor = new(0.145f, 0.108f, 0.268f, 0.92f);
-        private static readonly Color MintColor = new(0.360f, 0.895f, 0.835f, 1f);
-        private static readonly Color EmeraldColor = new(0.068f, 0.605f, 0.565f, 1f);
-        private static readonly Color GoldAccentColor = new(0.980f, 0.765f, 0.275f, 1f);
+        private static readonly Color PanelColor = RopolyUiTheme.PanelBackground;
+        private static readonly Color HeaderPlateColor = RopolyUiTheme.CardBackground;
+        private static readonly Color CardColor = RopolyUiTheme.CardBackground;
+        private static readonly Color CardDimColor = RopolyUiTheme.SubPanelBackground;
+        private static readonly Color PillActiveColor = RopolyUiTheme.PrimaryActionColor;
+        private static readonly Color PillActiveLockedColor = RopolyUiTheme.ActiveCardBackground;
+        private static readonly Color PillInactiveColor = RopolyUiTheme.SecondaryActionColor;
+        private static readonly Color PillInactiveLockedColor = RopolyUiTheme.CardBackground;
+        private static readonly Color MintColor = RopolyUiTheme.MintAccent;
+        private static readonly Color EmeraldColor = RopolyUiTheme.PositiveActionColor;
+        private static readonly Color GoldAccentColor = RopolyUiTheme.Brass;
         private static readonly Color CoralTextColor = new(1f, 0.62f, 0.70f, 1f);
         private static readonly Color TextLightColor = new(0.94f, 0.95f, 1f, 1f);
-        private static readonly Color TextMutedColor = new(0.76f, 0.73f, 0.90f, 1f);
-        private static readonly Color TextLockedMutedColor = new(0.62f, 0.59f, 0.78f, 1f);
-        private static readonly Color CoralColor = new(0.784f, 0.137f, 0.282f, 1f);
+        private static readonly Color TextMutedColor = RopolyUiTheme.MutedTextColor;
+        private static readonly Color TextLockedMutedColor = RopolyUiTheme.MutedTextColor;
+        private static readonly Color CoralColor = RopolyUiTheme.DangerActionColor;
         private static readonly Color BadgeOwnerBgColor = new(0.075f, 0.285f, 0.305f, 0.98f);
         private static readonly Color BadgeWaitBgColor = new(0.245f, 0.125f, 0.215f, 0.98f);
         private static readonly Color HairlineColor = new(0.360f, 0.895f, 0.835f, 0.34f);
-        private static readonly Color ScrollTrackColor = new(0.11f, 0.08f, 0.22f, 0.8f);
-        private static readonly Color ScrollHandleColor = new(0.42f, 0.31f, 0.78f, 0.95f);
+        private static readonly Color ScrollTrackColor = RopolyUiTheme.SubPanelBackground;
+        private static readonly Color ScrollHandleColor = RopolyUiTheme.ActiveCardBackground;
 
         private static readonly int[] PlayerCountValues = { 2, 3, 4 };
         private static readonly string[] PlayerCountLabels = { "2", "3", "4" };

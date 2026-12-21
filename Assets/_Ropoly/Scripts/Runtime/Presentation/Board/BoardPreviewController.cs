@@ -145,6 +145,7 @@ namespace Ropoly.Presentation.Board
         private bool _appearanceLoaded;
         private RoundReportLog _roundReportLog;
         private Transform _generatedRoot;
+        private Transform _tableArtwork;
         private TMP_FontAsset _font;
         private TMP_Text _statusText;
         private TMP_Text _statusShadowText;
@@ -351,7 +352,10 @@ namespace Ropoly.Presentation.Board
             }
 
             GetTileLayout(tileIndex, out Vector3 center, out _, out _, out _);
-            BoardFloatingPopup.Spawn(new Vector3(center.x, 1.35f, center.z), text, color, _font);
+            // Pull feedback onto the dark felt, away from prices and neighboring properties.
+            Vector3 popup = new Vector3(Mathf.Clamp(center.x, -4.1f, 4.1f), 1.35f,
+                Mathf.Clamp(center.z, -2.35f, 2.15f));
+            BoardFloatingPopup.Spawn(popup, text, color, _font);
         }
 
         private readonly int[] _playerTiles = new int[] { 0, 0, 0, 0 };
@@ -819,18 +823,29 @@ namespace Ropoly.Presentation.Board
                 out Color tableBg,
                 out _, out _, out _, out _, out _, out _, out _, out _, out _, out _, out _, out _, out _);
 
-            // Shift camera slightly left (x = 0.15) so the board sits centered between left drawers and right HUD.
-            cam.transform.SetPositionAndRotation(
-                new Vector3(0.15f, 41.40f, -17.00f),
-                Quaternion.Euler(68f, 0f, 0f));
-            cam.orthographic = false;
-            cam.fieldOfView = 27f;
+            // A shallow tilt keeps the far edge legible and still shows the height of buildings.
+            Quaternion angle = Quaternion.Euler(72f, 0f, 0f);
+            cam.transform.SetPositionAndRotation(Vector3.up * 0.3f - angle * Vector3.forward * 44f, angle);
+            cam.orthographic = true;
+            FitBoard(cam);
             cam.nearClipPlane = 0.5f;
             cam.farClipPlane = 120f;
             cam.backgroundColor = tableBg;
             if (UnityEngine.Application.isPlaying && cam.GetComponent<UnityEngine.EventSystems.PhysicsRaycaster>() == null)
             {
                 cam.gameObject.AddComponent<UnityEngine.EventSystems.PhysicsRaycaster>();
+            }
+        }
+
+        private void FitBoard(Camera camera)
+        {
+            // Reserve space for both sidebars at narrower desktop aspect ratios.
+            camera.orthographicSize = Mathf.Max(9.92f, 16.65f / camera.aspect);
+            if (_tableArtwork != null)
+            {
+                // Cover the viewport, including the foreshortening of the tilted table.
+                float width = 2f * camera.orthographicSize * Mathf.Max(camera.aspect + 0.03f, 1.98f);
+                _tableArtwork.localScale = new Vector3(width, width * 9f / 16f, 1f);
             }
         }
 
@@ -875,6 +890,11 @@ namespace Ropoly.Presentation.Board
             }
 
             Camera mainCam = Camera.main;
+            if (mainCam != null && mainCam.orthographic)
+            {
+                FitBoard(mainCam);
+            }
+
             if (mainCam != null && mainCam.GetComponent<UnityEngine.EventSystems.PhysicsRaycaster>() == null)
             {
                 mainCam.gameObject.AddComponent<UnityEngine.EventSystems.PhysicsRaycaster>();
@@ -999,17 +1019,17 @@ namespace Ropoly.Presentation.Board
             SetTileOwnerColor(9, green);
             SetTileUpgradeLevel(9, 1);
 
-            // Tile 27: Paris (2 3D Houses + Waving Flag)
-            SetTileOwnerColor(27, blue);
-            SetTileUpgradeLevel(27, 2);
+            // Paris
+            SetTileOwnerColor(28, blue);
+            SetTileUpgradeLevel(28, 2);
 
-            // Tile 23: Rome (3 3D Houses + Waving Flag)
-            SetTileOwnerColor(23, yellow);
-            SetTileUpgradeLevel(23, 3);
+            // Rome
+            SetTileOwnerColor(22, yellow);
+            SetTileUpgradeLevel(22, 3);
 
-            // Tile 24: Milan (the new ownership band sample)
-            SetTileOwnerColor(24, green);
-            SetTileUpgradeLevel(24, 0);
+            // Milan
+            SetTileOwnerColor(21, green);
+            SetTileUpgradeLevel(21, 0);
 
             // Tile 34: London (4 3D Houses + Waving Flag)
             SetTileOwnerColor(34, pink);
@@ -1019,7 +1039,7 @@ namespace Ropoly.Presentation.Board
             SetTileOwnerColor(39, purple);
             SetTileUpgradeLevel(39, 5);
 
-            // Tile 14: Heathrow Airport (Owner Flag claim)
+            // Beijing Airport
             SetTileOwnerColor(14, blue);
         }
 
@@ -1045,16 +1065,19 @@ namespace Ropoly.Presentation.Board
                 out _,
                 out _, out _, out _, out _, out _, out _, out _, out _);
 
-            // Tabletop surface under the entire board so the board never floats in a raw void
-            CreateCube(
-                "Tabletop Surface",
-                new Vector3(0f, -0.26f, 0f),
-                new Vector3(54f, 0.08f, 54f),
-                tableBg,
-                includeCollider: false,
-                _generatedRoot,
-                lit: true,
-                smoothness: 0.06f);
+            // A dim print behind the board ties the playing surface to the menu artwork.
+            Texture2D panorama = _appearance.PresetId == BoardVisualThemeCatalog.DefaultPresetId
+                ? Resources.Load<Texture2D>("WorldTourPanorama") : null;
+            if (panorama != null)
+            {
+                _tableArtwork = CreateCardQuad("Tabletop Surface", new Vector3(0f, -0.23f, 0f),
+                    new Vector2(38f, 22.5f), panorama, new Color32(60, 85, 104, 255), _generatedRoot).transform;
+            }
+            else
+            {
+                CreateCube("Tabletop Surface", new Vector3(0f, -0.26f, 0f),
+                    new Vector3(54f, 0.08f, 54f), tableBg, false, _generatedRoot, lit: true, smoothness: 0.06f);
+            }
 
             // Soft ambient drop shadow cast by the board slab onto the table
             CreateTransparentTexturedQuad(
@@ -1113,7 +1136,18 @@ namespace Ropoly.Presentation.Board
 
             if (EnsureAppearanceLoaded().ShowWorldMap)
             {
-                // Printed world map + flight paths watermark on the center felt
+                // The printed atlas includes its own felt. Custom felt and other presets use the transparent map.
+                if (_appearance.PresetId == BoardVisualThemeCatalog.DefaultPresetId && _appearance.CustomFeltIndex < 0)
+                {
+                    Texture2D atlas = Resources.Load<Texture2D>("WorldAtlas");
+                    if (atlas != null)
+                    {
+                        CreateCardQuad("Grand Tour Atlas", new Vector3(0f, 0.21f, 0f),
+                            Vector2.one * (centerSize - 0.04f), atlas, Color.white, _generatedRoot);
+                        return;
+                    }
+                }
+
                 CreateTransparentTexturedQuad(
                     "World Map Watermark",
                     new Vector3(0f, 0.208f, 0f),
@@ -1309,49 +1343,23 @@ namespace Ropoly.Presentation.Board
             bool isCorner = tileIndex == 0 || tileIndex == 10 || tileIndex == 20 || tileIndex == 30;
             bool isCity = kind == BoardTileKind.City;
 
-            float faceWidth;
-            float faceLength;
-            float bandDepth;
-            Vector3 bandPosition;
-            Vector3 faceCenter;
-            Quaternion rotation;
-            bool isHorizontalAxis = tileIndex <= 10 || (tileIndex >= 20 && tileIndex <= 30);
-
-            if (isCorner)
+            // All four sides read from the camera. Leave the inner edge clear for upgrades.
+            bool side = !isCorner && Mathf.Abs(inward.x) > 0.5f;
+            float cardWidth = tileSize.x - _theme.TileGap;
+            float cardLength = tileSize.y - _theme.TileGap;
+            float bandDepth = isCorner ? 0.44f : side ? 0.34f : 0.4f;
+            float faceWidth = cardWidth - 0.12f - (side && isCity ? 0.32f : 0f);
+            float faceLength = cardLength - bandDepth - 0.12f;
+            float surfaceY = 0.24f + _theme.TileDepth * 0.5f;
+            Quaternion rotation = Quaternion.LookRotation(Vector3.down, Vector3.forward);
+            Vector3 cardCenter = center + Vector3.up * (surfaceY + 0.015f);
+            if (side && isCity)
             {
-                float cornerDim = _theme.CornerSize;
-                float cardLength = cornerDim - _theme.TileGap;
-                bandDepth = 0.44f;
-                faceWidth = cardLength - 0.14f;
-                faceLength = cardLength - bandDepth - 0.14f;
-
-                rotation = Quaternion.LookRotation(Vector3.down, Vector3.forward);
-                bandPosition = center + new Vector3(0f, 0.345f, -(cardLength * 0.5f) + (bandDepth * 0.5f) + 0.04f);
-                faceCenter = center + new Vector3(0f, 0.345f, (bandDepth * 0.5f) - 0.02f);
+                cardCenter -= inward * 0.16f;
             }
-            else
-            {
-                float edgeLength = (_theme.BoardSize - (_theme.CornerSize * 2f)) / 9f;
-                float cardWidth = edgeLength - _theme.TileGap;
-                float cardLength = _theme.CornerSize - _theme.TileGap;
 
-                bandDepth = 0.40f;
-                faceWidth = cardWidth - 0.10f;
-                faceLength = cardLength - bandDepth - 0.12f;
-
-                bool isTopEdge = tileIndex > 20 && tileIndex < 30;
-                rotation = isTopEdge
-                    ? Quaternion.LookRotation(Vector3.down, Vector3.forward)
-                    : Quaternion.LookRotation(Vector3.down, inward);
-
-                // Outer edge: price / ownership collar stripe (neutral until owned by a player)
-                float bandOffset = (cardLength * 0.5f) - (bandDepth * 0.5f) - 0.04f;
-                bandPosition = center - (inward * bandOffset);
-                bandPosition.y = 0.345f;
-
-                faceCenter = center + (inward * (bandDepth * 0.42f));
-                faceCenter.y = 0.345f;
-            }
+            Vector3 bandPosition = cardCenter - Vector3.forward * ((cardLength - bandDepth) * 0.5f - 0.05f);
+            Vector3 faceCenter = cardCenter + Vector3.forward * (bandDepth * 0.5f);
 
             // Ownership / Price rounded collar stripe (starts neutral; turns owner color only when purchased)
             ResolveEffectivePalette(
@@ -1360,14 +1368,12 @@ namespace Ropoly.Presentation.Board
 
             Material neutralBandMaterial = GetLitMaterial(neutralBandColor, 0.18f);
 
-            float bandW = isHorizontalAxis ? faceWidth : bandDepth;
-            float bandD = isHorizontalAxis ? bandDepth : faceWidth;
             GameObject band = CreateRoundedCube(
                 $"{label} Owner Band",
                 bandPosition,
-                bandW,
+                faceWidth,
                 0.045f,
-                bandD,
+                bandDepth,
                 0.08f,
                 0.015f,
                 neutralBandColor,
@@ -1380,72 +1386,24 @@ namespace Ropoly.Presentation.Board
 
             if (isCity)
             {
-                // Crisp small rounded Country Flag decal placed cleanly above city name
-                Texture flagTexture = GetCountryFlagTexture(
-                    countryDef != null ? countryDef.CountryId : string.Empty,
-                    blurLevel: 0f,
-                    countryDef,
-                    isWide: false);
-                if (flagTexture != null)
-                {
-                    Vector3 flagPos = center + (inward * 0.52f) + new Vector3(0f, 0.353f, 0f);
-                    Vector2 flagSize = new Vector2(0.56f, 0.35f);
+                Texture flag = GetCountryFlagTexture(countryDef?.CountryId, 0f, countryDef, isWide: true);
+                float flagHeight = side ? 0.36f : 0.51f;
+                Vector3 flagPos = faceCenter + Vector3.forward * (side ? 0.235f : 0.23f);
+                Vector2 flagSize = new Vector2(flagHeight * 1.65f, flagHeight);
+                CreateTransparentTexturedQuad($"{label} Country Flag", flagPos, flagSize, rotation,
+                    flag, Color.white, parent, worldSpaceRotation: true);
 
-                    if (countryDef != null && countryDef.CountryId == "country-japan")
-                    {
-                        CreateTransparentTexturedQuad(
-                            $"{label} Flag White Base",
-                            flagPos - new Vector3(0f, 0.002f, 0f),
-                            flagSize,
-                            rotation,
-                            ProceduralBoardVisuals.PillBackdropTexture,
-                            Color.white,
-                            parent,
-                            worldSpaceRotation: true);
-                    }
-
-                    CreateTransparentTexturedQuad(
-                        $"{label} Country Flag",
-                        flagPos + new Vector3(0f, 0.001f, 0f),
-                        flagSize,
-                        rotation,
-                        flagTexture,
-                        Color.white,
-                        parent,
-                        worldSpaceRotation: true);
-
-                    CreateTransparentTexturedQuad(
-                        $"{label} Flag Border",
-                        flagPos + new Vector3(0f, 0.003f, 0f),
-                        flagSize + new Vector2(0.04f, 0.04f),
-                        rotation,
-                        ProceduralBoardVisuals.FlagBadgeBorderTexture,
-                        new Color(0.14f, 0.12f, 0.24f, 0.85f),
-                        parent,
-                        worldSpaceRotation: true);
-                }
-
-                // Bold, high-contrast City Name centered clearly below flag
-                Vector3 namePos = center - (inward * 0.14f) + new Vector3(0f, 0.360f, 0f);
-                Vector2 nameBounds = new Vector2(faceWidth - 0.02f, 0.78f);
-                float nameFontSize = label.Contains("\n") ? 0.36f : 0.42f;
-
-                TextMeshPro nameText = CreateWorldText(
-                    $"{label} Name",
-                    label.ToUpperInvariant(),
-                    namePos,
-                    rotation,
-                    nameFontSize,
-                    FontStyles.Bold,
-                    primaryInk,
-                    nameBounds,
-                    parent);
-                nameText.lineSpacing = -8f;
-                nameText.textWrappingMode = TextWrappingModes.NoWrap;
-                nameText.overflowMode = TextOverflowModes.Truncate;
-                nameText.enableAutoSizing = true;
-                nameText.fontSizeMin = 0.20f;
-                nameText.fontSizeMax = nameFontSize;
+                Vector3 namePos = faceCenter - Vector3.forward * (side ? 0.2f : 0.4f);
+                float typeSize = side ? 0.305f : 0.39f;
+                // Fit at a larger type scale so TMP's rounding step doesn't shrink long names excessively.
+                string cityName = side ? label.Replace('\n', ' ') : label;
+                TextMeshPro nameText = CreateWorldText($"{label} Name", cityName, namePos, rotation,
+                    typeSize * 10f, FontStyles.Bold, primaryInk,
+                    new Vector2(faceWidth, side ? 0.53f : 0.76f) * 10f, parent);
+                nameText.transform.localScale = Vector3.one * 0.1f;
+                nameText.characterSpacing = -1.5f;
+                nameText.lineSpacing = -9f;
+                nameText.fontSizeMin = 1.4f;
             }
             else if (contentId == "space-world-event")
             {
@@ -1455,7 +1413,7 @@ namespace Ropoly.Presentation.Board
                     "?",
                     markPos,
                     rotation,
-                    1.15f,
+                    side ? 0.72f : 1.15f,
                     FontStyles.Bold,
                     isDarkCards ? new Color(0.76f, 0.58f, 1f, 1f) : _theme.EventColor,
                     new Vector2(faceWidth - 0.08f, faceLength - 0.08f),
@@ -1498,8 +1456,7 @@ namespace Ropoly.Presentation.Board
             }
             else
             {
-                bool isTopEdge = tileIndex > 20 && tileIndex < 30;
-                Vector3 iconDir = isTopEdge ? Vector3.forward : inward;
+                Vector3 iconDir = side ? Vector3.left : Vector3.forward;
 
                 Texture iconTexture = ResolvePropertyIconTexture(kind, contentId);
                 if (iconTexture != null)
@@ -1507,7 +1464,7 @@ namespace Ropoly.Presentation.Board
                     Color iconTint = ResolveIconTintColor(kind, contentId, isDarkCards);
                     CreateTransparentTexturedQuad(
                         $"{label} Icon",
-                        faceCenter + (iconDir * (faceLength * 0.22f)) + new Vector3(0f, 0.010f, 0f),
+                        faceCenter + (iconDir * (side ? 0.7f : faceLength * 0.22f)) + new Vector3(0f, 0.010f, 0f),
                         new Vector2(0.60f, 0.60f),
                         rotation,
                         iconTexture,
@@ -1516,7 +1473,7 @@ namespace Ropoly.Presentation.Board
                         worldSpaceRotation: true);
                 }
 
-                Vector3 propNamePos = faceCenter - (iconDir * (faceLength * 0.22f)) + new Vector3(0f, 0.015f, 0f);
+                Vector3 propNamePos = faceCenter - (iconDir * (side ? 0.34f : faceLength * 0.22f)) + new Vector3(0f, 0.015f, 0f);
                 TextMeshPro propNameText = CreateWorldText(
                     $"{label} Name",
                     label.ToUpperInvariant(),
@@ -1525,7 +1482,7 @@ namespace Ropoly.Presentation.Board
                     0.35f,
                     FontStyles.Bold,
                     primaryInk,
-                    new Vector2(faceWidth - 0.02f, 0.68f),
+                    new Vector2(faceWidth - (side ? 0.76f : 0.02f), 0.68f),
                     parent);
                 propNameText.lineSpacing = -8f;
                 propNameText.textWrappingMode = TextWrappingModes.NoWrap;
@@ -1536,33 +1493,32 @@ namespace Ropoly.Presentation.Board
             }
 
             // Price / Action lettering on the outer rounded band (crisp dark/light ink until owned)
-            string bandDisplayText = !isCity ? priceText : (_cityShowPriceInBand ? priceText : string.Empty);
+            string bandDisplayText = !isCity || _cityShowPriceInBand ? priceText : string.Empty;
             Vector2 bandTextBounds = new Vector2(faceWidth - 0.04f, bandDepth - 0.04f);
             float bandFontSize = isCorner ? 0.29f : 0.27f;
-
-            bool isLeftEdge = tileIndex > 10 && tileIndex < 20;
-            Quaternion bandRotation = isLeftEdge ? (rotation * Quaternion.Euler(0f, 0f, 180f)) : rotation;
 
             TMP_Text bandLabel = CreateWorldText(
                 $"{label} Band Price",
                 bandDisplayText,
                 bandPosition + new Vector3(0f, 0.032f, 0f),
-                bandRotation,
-                bandFontSize,
+                rotation,
+                bandFontSize * 10f,
                 FontStyles.Bold,
                 neutralBandInk,
-                bandTextBounds,
+                bandTextBounds * 10f,
                 parent);
+            bandLabel.transform.localScale = Vector3.one * 0.1f;
+            bandLabel.characterSpacing = -1f;
             bandLabel.textWrappingMode = TextWrappingModes.NoWrap;
             bandLabel.enableAutoSizing = true;
-            bandLabel.fontSizeMin = 0.16f;
-            bandLabel.fontSizeMax = bandFontSize;
+            bandLabel.fontSizeMin = 1.4f;
+            bandLabel.fontSizeMax = bandFontSize * 10f;
 
             tileView.SetOwnerBand(
                 bandRenderer,
                 neutralBandMaterial,
                 bandLabel,
-                isCorner ? priceText : (_cityShowPriceInBand ? priceText : null),
+                bandDisplayText,
                 unownedTextColor: neutralBandInk,
                 ownedTextColor: Color.white);
         }
@@ -1890,6 +1846,7 @@ namespace Ropoly.Presentation.Board
             {
                 material.SetInt("_ZWrite", 0);
             }
+            material.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
             material.renderQueue = (int)UnityEngine.Rendering.RenderQueue.Transparent;
             material.SetOverrideTag("RenderType", "Transparent");
 
@@ -1933,34 +1890,30 @@ namespace Ropoly.Presentation.Board
                 out _, out _, out _, out _, out _, out _);
 
             Quaternion rotation = Quaternion.LookRotation(Vector3.down, Vector3.forward);
-            CreateWorldText(
+            TextMeshPro logo = CreateWorldText(
                 "Ropoly Logo",
                 "ROPOLY",
-                new Vector3(0f, 0.23f, 3.20f),
+                new Vector3(0f, 0.23f, 4.70f),
                 rotation,
-                2.0f,
+                1.24f,
                 FontStyles.Bold,
                 logoColor,
                 new Vector2(8f, 2.0f),
                 _generatedRoot);
 
-            // Accent bar beneath the centerpiece logo
-            CreateRoundedCube(
-                "Logo Accent Rule",
-                new Vector3(0f, 0.215f, 2.38f),
-                3.6f,
-                0.02f,
-                0.06f,
-                0.025f,
-                0.005f,
-                accentRuleColor,
-                includeCollider: false,
-                _generatedRoot,
-                lit: true,
-                smoothness: 0.3f);
+            logo.characterSpacing = 10f;
+            TextMeshPro edition = CreateWorldText("Edition", "W O R L D   T O U R",
+                new Vector3(0f, 0.23f, 3.76f), rotation, 0.32f, FontStyles.Bold,
+                accentRuleColor, new Vector2(5f, 0.5f), _generatedRoot);
+            edition.characterSpacing = 5f;
+            for (int sign = -1; sign <= 1; sign += 2)
+            {
+                CreateCube("Edition rule", new Vector3(sign * 2.83f, 0.23f, 3.76f),
+                    new Vector3(1.48f, 0.012f, 0.025f), accentRuleColor, false, _generatedRoot);
+            }
 
             string initialStatus = GameDialogCatalog.Get(GameDialogKeys.LobbyChooseCreature);
-            Vector3 statusPos = new Vector3(0f, 0.235f, -2.15f);
+            Vector3 statusPos = new Vector3(0f, 0.235f, -3.30f);
             Vector2 statusBounds = new Vector2(10.6f, 0.72f);
 
             TextMeshPro statusText = CreateWorldText(
@@ -1982,8 +1935,8 @@ namespace Ropoly.Presentation.Board
 
         private void CreateRoundReportScrollPanel(Quaternion rotation, string initialContent)
         {
-            const float PanelWidthPx = 1100f;
-            const float PanelHeightPx = 335f;
+            const float PanelWidthPx = 875f;
+            const float PanelHeightPx = 205f;
             const float WorldScale = 0.01f;
 
             GameObject canvasObject = new GameObject(
@@ -1993,7 +1946,7 @@ namespace Ropoly.Presentation.Board
                 typeof(CanvasScaler),
                 typeof(GraphicRaycaster));
             canvasObject.transform.SetParent(_generatedRoot, false);
-            canvasObject.transform.SetPositionAndRotation(new Vector3(0f, 0.24f, -4.38f), rotation);
+            canvasObject.transform.SetPositionAndRotation(new Vector3(0f, 0.24f, -4.94f), rotation);
             canvasObject.transform.localScale = Vector3.one * WorldScale;
 
             Canvas canvas = canvasObject.GetComponent<Canvas>();
@@ -2073,7 +2026,7 @@ namespace Ropoly.Presentation.Board
             textObject.transform.SetParent(contentObject.transform, false);
             TextMeshProUGUI reportText = textObject.GetComponent<TextMeshProUGUI>();
             reportText.font = _font;
-            reportText.fontSize = 30f;
+            reportText.fontSize = 28f;
             reportText.fontStyle = FontStyles.Normal;
             reportText.color = _roundReportTextColor;
             reportText.alignment = TextAlignmentOptions.Top;
@@ -2218,11 +2171,12 @@ namespace Ropoly.Presentation.Board
 
             bool horizontalTile = tileIndex < 10 || (tileIndex > 20 && tileIndex < 30);
             float cardLength = _theme.CornerSize - _theme.TileGap;
-            // Place structures cleanly along the inner strip of the tile (between the country flag and inner rim),
-            // sitting flush on top of the tile surface (y = 0.24 + TileDepth * 0.5 = 0.33).
+            // Reserve a strip above the flag or along the side facing the center.
             float innerStripOffset = (cardLength * 0.5f) - 0.19f;
             float surfaceTopY = 0.24f + (_theme.TileDepth * 0.5f) + 0.002f;
-            Vector3 lotOffset = (inward * innerStripOffset) + new Vector3(0f, surfaceTopY, 0f);
+            // Top and bottom rows both have the price at the bottom of the card.
+            Vector3 lotOffset = ((horizontalTile ? Vector3.forward : inward) * innerStripOffset)
+                + new Vector3(0f, surfaceTopY, 0f);
 
             GameObject lotObject = new GameObject("PropertyStructures");
             PropertyStructureView structureView = lotObject.AddComponent<PropertyStructureView>();

@@ -71,6 +71,8 @@ namespace Ropoly.Presentation.Dice
             }
 
             _rigidbody.isKinematic = true;
+            // SetPose already animates every frame. Interpolation can restore the prefab pose between rolls.
+            _rigidbody.interpolation = RigidbodyInterpolation.None;
             _rigidbody.useGravity = false;
         }
 

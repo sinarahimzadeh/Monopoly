@@ -22,11 +22,11 @@ namespace Ropoly.Presentation.Properties
     [DisallowMultipleComponent]
     public sealed class PropertyDetailDialogView : MonoBehaviour
     {
-        private static readonly Color BackdropColor = new(0.032f, 0.018f, 0.075f, 0.86f);
+        private static readonly Color BackdropColor = new(0.024f, 0.075f, 0.122f, 0.86f);
         private static readonly Color ActiveTierBgColor = new(0.16f, 0.42f, 0.38f, 0.72f);
-        private static readonly Color DefaultTierBgColor = new(0.11f, 0.075f, 0.21f, 0.88f);
+        private static readonly Color DefaultTierBgColor = RopolyUiTheme.CardBackground;
         private static readonly Color AmberAccentColor = new(0.95f, 0.72f, 0.24f, 1f);
-        private static readonly Color GoldAccentColor = new(1f, 0.84f, 0.30f, 1f);
+        private static readonly Color GoldAccentColor = RopolyUiTheme.Brass;
 
         private LocalLobbyController _lobby;
         private DiceController _diceController;
