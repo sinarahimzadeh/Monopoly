@@ -5,20 +5,32 @@ using NUnit.Framework;
 using Ropoly.Core.Board;
 using Ropoly.Core.Match;
 using Ropoly.Core.Trading;
+using Ropoly.Infrastructure.Content.Board;
+using UnityEditor;
 
 namespace Ropoly.Tests.EditMode
 {
     [TestFixture]
     public sealed class TradeTests
     {
+        private const string DefaultBoardPath =
+            "Assets/_Ropoly/Content/Boards/ClassicWorld/ClassicWorldBoard.asset";
+
         private static readonly string[] CreatureIds =
         {
             "pip", "bubu", "sunny", "peach", "mochi", "nibi", "poppy", "bean"
         };
 
+        private static BoardSnapshot LoadDefaultBoard()
+        {
+            BoardDefinition definition = AssetDatabase.LoadAssetAtPath<BoardDefinition>(DefaultBoardPath);
+            Assert.That(definition, Is.Not.Null, "Default world board asset is missing.");
+            return definition.CreateSnapshot();
+        }
+
         private LocalMatchSession CreateStartedSession(int startingCash = 1500)
         {
-            var session = new LocalMatchSession(2, startingCash, CreatureIds);
+            var session = new LocalMatchSession(2, startingCash, CreatureIds, LoadDefaultBoard());
             session.TrySelectCreature(0, "pip");
             session.TrySelectCreature(1, "bubu");
             session.TryStartMatch();

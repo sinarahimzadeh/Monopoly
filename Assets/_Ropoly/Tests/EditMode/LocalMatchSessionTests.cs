@@ -423,20 +423,20 @@ namespace Ropoly.Tests.EditMode
                 });
 
             LocalMatchSession session = CreateStartedTwoPlayerSession(board, startingCash: 200);
-            Assert.That(session.TryRollDice(new FixedDiceRollSource(1, 0), out _), Is.True);
+            Assert.That(session.TryRollDice(new FixedDiceRollSource(1, 1), out _), Is.True);
             Assert.That(session.TryBeginMovement(out _), Is.True);
             Assert.That(session.TryCompleteMovement(), Is.True);
             Assert.That(session.TryPurchaseCurrentProperty(), Is.EqualTo(PropertyPurchaseResult.Success));
-            Assert.That(session.State.Players[0].Cash, Is.EqualTo(100));
+            Assert.That(session.State.Players[0].Cash, Is.EqualTo(80));
 
-            Assert.That(session.TryMortgageProperty(1), Is.EqualTo(AssetLiquidationResult.Success));
-            Assert.That(session.TryGetPropertyAt(1, out PropertyState property), Is.True);
+            Assert.That(session.TryMortgageProperty(2), Is.EqualTo(AssetLiquidationResult.Success));
+            Assert.That(session.TryGetPropertyAt(2, out PropertyState property), Is.True);
             Assert.That(property.IsMortgaged, Is.True);
-            Assert.That(session.State.Players[0].Cash, Is.EqualTo(150));
+            Assert.That(session.State.Players[0].Cash, Is.EqualTo(80 + property.MortgageValue));
 
-            Assert.That(session.TryUnmortgageProperty(1), Is.EqualTo(AssetLiquidationResult.Success));
+            Assert.That(session.TryUnmortgageProperty(2), Is.EqualTo(AssetLiquidationResult.Success));
             Assert.That(property.IsMortgaged, Is.False);
-            Assert.That(session.State.Players[0].Cash, Is.EqualTo(150 - property.UnmortgageCost));
+            Assert.That(session.State.Players[0].Cash, Is.EqualTo(80 + property.MortgageValue - property.UnmortgageCost));
         }
 
         private static LocalMatchSession CreateStartedTwoPlayerSession()

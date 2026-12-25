@@ -412,6 +412,11 @@ namespace Ropoly.Multiplayer
             SendMessage(MatchCommandMessage, NetworkManager.ServerClientId, command);
         }
 
+        public bool IsHostClient(ulong clientId)
+        {
+            return IsHost && _networkManager != null && clientId == _networkManager.LocalClientId;
+        }
+
         public void BroadcastMatchEvent(OnlineMatchEventData matchEvent)
         {
             if (!IsHost || matchEvent == null)
@@ -426,6 +431,78 @@ namespace Ropoly.Multiplayer
                     SendMessage(MatchEventMessage, clientId, matchEvent);
                 }
             }
+        }
+
+        public void SendMatchEventToClient(ulong clientId, OnlineMatchEventData matchEvent)
+        {
+            if (!IsHost || matchEvent == null || _networkManager == null)
+            {
+                return;
+            }
+
+            if (clientId == _networkManager.LocalClientId)
+            {
+                return;
+            }
+
+            SendMessage(MatchEventMessage, clientId, matchEvent);
+        }
+
+        public async void ReturnMatchToLobbyAsync()
+        {
+            if (!IsHost || _session == null)
+            {
+                return;
+            }
+
+            BroadcastMatchEvent(new OnlineMatchEventData
+            {
+                Kind = OnlineMatchEventKind.ReturnedToLobby
+            });
+
+            if (_networkManager != null)
+            {
+                var connected = new HashSet<string>(
+                    _networkManager.ConnectedClientsIds.Select(id => id.ToString()));
+                _hostPlayers.RemoveAll(player => !player.IsBot && !connected.Contains(player.ClientId));
+                ReindexHostPlayers();
+            }
+
+            foreach (OnlineLobbyPlayerData player in _hostPlayers)
+            {
+                player.IsReady = player.IsBot;
+            }
+
+            _lobbyState.MatchStarted = false;
+            SetState(OnlineConnectionState.InLobby, "ROOM READY");
+
+            if (_session is IHostSession hostSession)
+            {
+                hostSession.IsLocked = false;
+                try
+                {
+                    await hostSession.SavePropertiesAsync();
+                }
+                catch (Exception exception)
+                {
+                    Debug.LogWarning($"Could not unlock online room: {exception.Message}", this);
+                }
+            }
+
+            BroadcastLobbyState();
+            SceneManager.LoadScene("MainMenu", LoadSceneMode.Single);
+        }
+
+        public void HandleReturnedToLobbyFromHost()
+        {
+            if (IsHost || _session == null)
+            {
+                return;
+            }
+
+            _lobbyState.MatchStarted = false;
+            SetState(OnlineConnectionState.InLobby, "CONNECTED");
+            SceneManager.LoadScene("MainMenu", LoadSceneMode.Single);
         }
 
         public bool TryGetSeatIndex(ulong clientId, out int seatIndex)

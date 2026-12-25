@@ -61,11 +61,14 @@ namespace Ropoly.Tests.EditMode
             BoardSnapshot board = CreateCountrySetBoard("test-country", cityCount: 3, upgradeCost: 50);
             LocalMatchSession session = CreateStartedSession(board);
 
-            // Player 1 buys only city 1 (tile 1)
-            BuyPropertyAt(session, tileIndex: 1, roll: 1);
+            // Player 1 buys only city 2 (tile 2) via valid 2-dice roll (1, 1)
+            session.TryRollDice(new FixedDiceRollSource(1, 1), out _);
+            session.TryBeginMovement(out _);
+            session.TryCompleteMovement();
+            session.TryPurchaseCurrentProperty();
 
-            // Attempt to upgrade tile 1 without owning city 2 and city 3
-            PropertyUpgradeResult result = session.TryUpgradeProperty(1);
+            // Attempt to upgrade tile 2 without owning city 1 and city 3
+            PropertyUpgradeResult result = session.TryUpgradeProperty(2);
             Assert.That(result, Is.EqualTo(PropertyUpgradeResult.CountrySetIncomplete));
         }
 
@@ -114,42 +117,48 @@ namespace Ropoly.Tests.EditMode
             BoardSnapshot board = CreateCountrySetBoard("test-country", cityCount: 3, upgradeCost: 50);
             LocalMatchSession session = CreateStartedSession(board, startingCash: 1000);
 
-            // Buy only city 1: rent is base 10
-            BuyPropertyAt(session, tileIndex: 1, roll: 1);
-            Assert.That(session.TryGetPropertyAt(1, out PropertyState city1), Is.True);
+            // Buy only city 3 (tile 3): rent is base 10
+            session.TryRollDice(new FixedDiceRollSource(1, 2), out _);
+            session.TryBeginMovement(out _);
+            session.TryCompleteMovement();
+            Assert.That(session.TryPurchaseCurrentProperty(), Is.EqualTo(PropertyPurchaseResult.Success));
             Assert.That(session.IsCountrySetFullyOwned("test-country", 0), Is.False);
 
-            // Advance to player 2, move player 2 to tile 1
-            session.TryAdvanceTurn();
-            session.TryRollDice(new FixedDiceRollSource(1), out _);
+            // Advance to player 2, move player 2 to tile 3
+            Assert.That(session.TryAdvanceTurn(), Is.True);
+            session.TryRollDice(new FixedDiceRollSource(1, 2), out _);
             session.TryBeginMovement(out _);
             session.TryCompleteMovement();
 
             // Opponent pays 10
             Assert.That(session.State.Turn.RentPayment.Amount, Is.EqualTo(10));
-            session.TryAdvanceTurn();
+            Assert.That(session.TryAdvanceTurn(), Is.True);
 
-            // Now player 1 buys the rest of the set (city 2 and city 3)
-            session.TryRollDice(new FixedDiceRollSource(1), out _);
+            // Now player 1 buys the rest of the set (city 1 at tile 1 and city 2 at tile 2)
+            // Board has 7 tiles (0..6). From tile 3, roll 5 -> (3+5)%7 = 1.
+            session.TryRollDice(new FixedDiceRollSource(2, 3), out _);
             session.TryBeginMovement(out _);
             session.TryCompleteMovement();
-            session.TryPurchaseCurrentProperty(); // buys city 2 (tile 2)
-            session.TryAdvanceTurn();
-            session.TryRollDice(new FixedDiceRollSource(4), out _); // player 2 passes
-            session.TryBeginMovement(out _);
-            session.TryCompleteMovement();
-            session.TryAdvanceTurn();
+            Assert.That(session.TryPurchaseCurrentProperty(), Is.EqualTo(PropertyPurchaseResult.Success)); // buys city 1 (tile 1)
+            Assert.That(session.TryAdvanceTurn(), Is.True);
 
-            session.TryRollDice(new FixedDiceRollSource(1), out _);
+            // Player 2 at tile 3 rolls 3 -> tile 6 (special)
+            session.TryRollDice(new FixedDiceRollSource(1, 2), out _);
             session.TryBeginMovement(out _);
             session.TryCompleteMovement();
-            session.TryPurchaseCurrentProperty(); // buys city 3 (tile 3)
-            session.TryAdvanceTurn();
+            Assert.That(session.TryAdvanceTurn(), Is.True);
+
+            // Player 1 at tile 1 rolls 8 -> (1+8)%7 = 2 (city 2)
+            session.TryRollDice(new FixedDiceRollSource(3, 5), out _);
+            session.TryBeginMovement(out _);
+            session.TryCompleteMovement();
+            Assert.That(session.TryPurchaseCurrentProperty(), Is.EqualTo(PropertyPurchaseResult.Success)); // buys city 2 (tile 2)
+            Assert.That(session.TryAdvanceTurn(), Is.True);
 
             Assert.That(session.IsCountrySetFullyOwned("test-country", 0), Is.True);
 
-            // Player 2 lands on tile 1 (city 1) again
-            session.TryRollDice(new FixedDiceRollSource(2), out _);
+            // Player 2 at tile 6 rolls 3 -> (6+3)%7 = 2 (city 2)
+            session.TryRollDice(new FixedDiceRollSource(1, 2), out _);
             session.TryBeginMovement(out _);
             session.TryCompleteMovement();
 

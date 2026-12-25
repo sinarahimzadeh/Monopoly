@@ -580,6 +580,10 @@ namespace Ropoly.Presentation.Trading
                     ShowWaitingModal(active);
                     return;
                 }
+
+                _diceController.BoardPreview?.SetStatusText(
+                    FormatTradeError(TradeOfferResult.TradeAlreadyActive));
+                return;
             }
 
             _proposerSeat = currentLocalPlayerSeat;
@@ -661,7 +665,7 @@ namespace Ropoly.Presentation.Trading
             _incomingRequestedSummary.text = BuildAssetListString(offer.RequestedCash, offer.RequestedPropertyTileIndices, offer.RequestedWaivers);
         }
 
-        private void ShowWaitingModal(TradeOffer offer)
+        private void ShowWaitingModal(TradeOffer offer, bool isPendingConfirmation = false)
         {
             _overlay.SetActive(true);
             _selectPartnerShell.SetActive(false);
@@ -671,7 +675,13 @@ namespace Ropoly.Presentation.Trading
             _waitingPanel.SetActive(true);
 
             string targetName = _session.State.Players[offer.TargetPlayerIndex].DisplayName;
-            _waitingText.text = $"Offer sent to {targetName}.\nWaiting for their response...";
+            _waitingText.text = isPendingConfirmation
+                ? $"Sending offer to {targetName}..."
+                : $"Offer sent to {targetName}.\nWaiting for their response...";
+            if (_cancelButton != null)
+            {
+                _cancelButton.interactable = !isPendingConfirmation;
+            }
         }
 
         public void CloseAllModals()
@@ -823,7 +833,11 @@ namespace Ropoly.Presentation.Trading
                 _requestedProperties.ToList(),
                 _requestedWaivers);
 
-            bool canPropose = _session.CanProposeTrade(candidate, out TradeOfferResult error);
+            TradeOfferResult error = TradeOfferResult.TradeAlreadyActive;
+            bool canPropose = (_session.ActiveTradeOffer == null ||
+                               _session.ActiveTradeOffer.Status != TradeOfferStatus.Pending) &&
+                              _session.CanProposeTrade(candidate, out error);
+
             _proposeButton.interactable = canPropose;
             _validationText.text = canPropose
                 ? "VALID DEAL  •  READY TO SEND"
@@ -1015,6 +1029,13 @@ namespace Ropoly.Presentation.Trading
 
         private void SubmitProposal()
         {
+            if (_session != null && _session.ActiveTradeOffer != null &&
+                _session.ActiveTradeOffer.Status == TradeOfferStatus.Pending)
+            {
+                HandleProposalRejected(TradeOfferResult.TradeAlreadyActive);
+                return;
+            }
+
             TradeOffer offer = new TradeOffer(
                 Guid.NewGuid().ToString("N"),
                 _proposerSeat,
@@ -1026,8 +1047,33 @@ namespace Ropoly.Presentation.Trading
                 _requestedProperties.ToList(),
                 _requestedWaivers);
 
+            ShowWaitingModal(offer, isPendingConfirmation: true);
             _onProposeAction?.Invoke(offer);
-            ShowWaitingModal(offer);
+        }
+
+        public void HandleProposalRejected(TradeOfferResult reason)
+        {
+            if (reason == TradeOfferResult.TradeAlreadyActive)
+            {
+                CloseAllModals();
+                _diceController?.BoardPreview?.SetStatusText(FormatTradeError(reason));
+                return;
+            }
+
+            if (_overlay != null && _overlay.activeSelf && _proposerSeat >= 0 && _targetSeat >= 0)
+            {
+                ShowProposalModal();
+                if (_validationText != null)
+                {
+                    _validationText.text = FormatTradeError(reason);
+                    _validationText.color = CoralColor;
+                }
+            }
+            else
+            {
+                CloseAllModals();
+                _diceController?.BoardPreview?.SetStatusText(FormatTradeError(reason));
+            }
         }
 
         private void AcceptIncomingTrade()
@@ -1117,6 +1163,10 @@ namespace Ropoly.Presentation.Trading
             else if (offer.ProposerPlayerIndex == localSeat)
             {
                 ShowWaitingModal(offer);
+            }
+            else
+            {
+                CloseAllModals();
             }
 
             string proposerName = _session.State.Players[offer.ProposerPlayerIndex].DisplayName;

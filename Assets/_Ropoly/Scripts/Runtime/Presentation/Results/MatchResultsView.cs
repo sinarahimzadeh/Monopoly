@@ -37,6 +37,11 @@ namespace Ropoly.Presentation.Results
         private TMP_Text _winnerText;
         private TMP_Text _matchSubText;
         private Transform _standingsContainer;
+        private Button _rematchButton;
+        private Button _lobbyButton;
+        private Button _menuButton;
+        private TMP_Text _hostNoticeText;
+        private bool _canManageMatchEnd = true;
 
         public static MatchResultsView Install(
             LocalLobbyController lobby,
@@ -138,29 +143,52 @@ namespace Ropoly.Presentation.Results
             _standingsContainer = standingsObj.transform;
 
             // Bottom action buttons
-            Button rematchBtn = CreateButton("RematchBtn", shell.transform, "PLAY AGAIN",
+            _rematchButton = CreateButton("RematchBtn", shell.transform, "PLAY AGAIN",
                 new Vector2(-260f, -260f), new Vector2(220f, 50f), GreenColor, 18f, out _);
-            rematchBtn.onClick.AddListener(() =>
-            {
-                Hide();
-                _onRematch?.Invoke();
-            });
+            _rematchButton.onClick.AddListener(() => _onRematch?.Invoke());
 
-            Button lobbyBtn = CreateButton("LobbyBtn", shell.transform, "CHANGE PLAYERS",
+            _lobbyButton = CreateButton("LobbyBtn", shell.transform, "CHANGE PLAYERS",
                 new Vector2(0f, -260f), new Vector2(220f, 50f), PurpleColor, 16f, out _);
-            lobbyBtn.onClick.AddListener(() =>
-            {
-                Hide();
-                _onReturnToLobby?.Invoke();
-            });
+            _lobbyButton.onClick.AddListener(() => _onReturnToLobby?.Invoke());
 
-            Button menuBtn = CreateButton("MenuBtn", shell.transform, "MAIN MENU",
+            _menuButton = CreateButton("MenuBtn", shell.transform, "MAIN MENU",
                 new Vector2(260f, -260f), new Vector2(220f, 50f), CardColor, 16f, out _);
-            menuBtn.onClick.AddListener(() =>
+            _menuButton.onClick.AddListener(() =>
             {
                 Hide();
                 _onReturnToMainMenu?.Invoke();
             });
+
+            _hostNoticeText = CreateText("HostNotice", shell.transform,
+                "WAITING FOR HOST TO START REMATCH OR RETURN TO LOBBY", 14f, FontStyles.Bold,
+                TextAlignmentOptions.Center, new Vector2(-130f, -260f), new Vector2(500f, 40f), MintColor);
+            _hostNoticeText.gameObject.SetActive(false);
+        }
+
+        public void SetMatchEndControlsEnabled(bool canManageMatchEnd)
+        {
+            _canManageMatchEnd = canManageMatchEnd;
+            RefreshControlVisibility();
+        }
+
+        private void RefreshControlVisibility()
+        {
+            if (_rematchButton != null)
+            {
+                _rematchButton.gameObject.SetActive(_canManageMatchEnd);
+                _rematchButton.interactable = _canManageMatchEnd;
+            }
+
+            if (_lobbyButton != null)
+            {
+                _lobbyButton.gameObject.SetActive(_canManageMatchEnd);
+                _lobbyButton.interactable = _canManageMatchEnd;
+            }
+
+            if (_hostNoticeText != null)
+            {
+                _hostNoticeText.gameObject.SetActive(!_canManageMatchEnd);
+            }
         }
 
         public void Show(MatchResult result)
@@ -171,6 +199,7 @@ namespace Ropoly.Presentation.Results
             }
 
             _overlay.SetActive(true);
+            RefreshControlVisibility();
 
             _winnerText.text = $"🏆 {result.WinnerDisplayName.ToUpperInvariant()} WINS THE MATCH!";
             _matchSubText.text = $"Total Rounds: {result.TotalTurns}  •  Victory by Elimination";

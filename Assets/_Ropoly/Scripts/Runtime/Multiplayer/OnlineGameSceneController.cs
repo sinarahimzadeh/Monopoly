@@ -87,6 +87,7 @@ namespace Ropoly.Multiplayer
             }
 
             _dice.SetLocalSeatIndex(_service.LocalSeatIndex);
+            _dice.SetMatchEndAuthority(_service.IsHost);
             _dice.ConfigureExternalAuthority(HandleLocalAction, _service.IsHost);
             _lobby.ConfigureOnlineChat(
                 _service.LocalSeatIndex,
@@ -336,6 +337,15 @@ namespace Ropoly.Multiplayer
             bool isMatchEndCommand = command.Kind is OnlineMatchCommandKind.RequestRematch
                 or OnlineMatchCommandKind.ReturnToLobby;
 
+            if (isMatchEndCommand)
+            {
+                if (!_service.IsHostClient(senderClientId) ||
+                    _lobby?.Session?.State?.Phase != MatchPhase.Finished)
+                {
+                    return;
+                }
+            }
+
             bool isAuctionCommand = command.Kind is OnlineMatchCommandKind.PlaceAuctionBid
                 or OnlineMatchCommandKind.PassAuction;
 
@@ -357,7 +367,7 @@ namespace Ropoly.Multiplayer
                 OnlineMatchCommandKind.UnmortgageProperty => ApplyHostUnmortgage(command.IntValue),
                 OnlineMatchCommandKind.SellProperty => ApplyHostSale(command.IntValue),
                 OnlineMatchCommandKind.DeclareBankruptcy => ApplyHostBankruptcy(),
-                OnlineMatchCommandKind.ProposeTrade => ApplyHostProposeTrade(senderSeat, command.StringValue),
+                OnlineMatchCommandKind.ProposeTrade => ApplyHostProposeTrade(senderClientId, senderSeat, command.StringValue),
                 OnlineMatchCommandKind.AcceptTrade => ApplyHostAcceptTrade(senderSeat),
                 OnlineMatchCommandKind.RejectTrade => ApplyHostRejectTrade(senderSeat),
                 OnlineMatchCommandKind.CancelTrade => ApplyHostCancelTrade(senderSeat),
@@ -493,10 +503,11 @@ namespace Ropoly.Multiplayer
             return null;
         }
 
-        private OnlineMatchEventData ApplyHostProposeTrade(int senderSeat, string payloadJson)
+        private OnlineMatchEventData ApplyHostProposeTrade(ulong senderClientId, int senderSeat, string payloadJson)
         {
             if (string.IsNullOrEmpty(payloadJson))
             {
+                SendTradeProposalRejected(senderClientId, senderSeat, TradeOfferResult.EmptyTrade);
                 return null;
             }
 
@@ -508,11 +519,13 @@ namespace Ropoly.Multiplayer
             catch (Exception ex)
             {
                 Debug.LogWarning($"Failed to parse trade payload: {ex.Message}");
+                SendTradeProposalRejected(senderClientId, senderSeat, TradeOfferResult.InvalidPlayers);
                 return null;
             }
 
             if (payload == null || payload.ProposerSeat != senderSeat)
             {
+                SendTradeProposalRejected(senderClientId, senderSeat, TradeOfferResult.Unauthorized);
                 return null;
             }
 
@@ -527,8 +540,9 @@ namespace Ropoly.Multiplayer
                 payload.RequestedPropertyTileIndices,
                 payload.RequestedWaivers);
 
-            if (!_dice.ApplyExternalProposeTrade(offer))
+            if (!_dice.ApplyExternalProposeTrade(offer, out TradeOfferResult tradeResult))
             {
+                SendTradeProposalRejected(senderClientId, senderSeat, tradeResult);
                 return null;
             }
 
@@ -537,6 +551,22 @@ namespace Ropoly.Multiplayer
                 Kind = OnlineMatchEventKind.TradeProposed,
                 StringValue = payloadJson
             };
+        }
+
+        private void SendTradeProposalRejected(ulong senderClientId, int senderSeat, TradeOfferResult reason)
+        {
+            if (_service.IsHostClient(senderClientId))
+            {
+                _dice.ApplyExternalTradeProposalRejected(reason);
+                return;
+            }
+
+            _service.SendMatchEventToClient(senderClientId, new OnlineMatchEventData
+            {
+                Kind = OnlineMatchEventKind.TradeProposalRejected,
+                IntValue = senderSeat,
+                SecondaryIntValue = (int)reason
+            });
         }
 
         private OnlineMatchEventData ApplyHostAcceptTrade(int senderSeat)
@@ -695,11 +725,17 @@ namespace Ropoly.Multiplayer
                 case OnlineMatchEventKind.TradeCancelled:
                     _dice.ApplyExternalCancelTrade(matchEvent.IntValue);
                     break;
+                case OnlineMatchEventKind.TradeProposalRejected:
+                    if (matchEvent.IntValue == _service.LocalSeatIndex)
+                    {
+                        _dice.ApplyExternalTradeProposalRejected((TradeOfferResult)matchEvent.SecondaryIntValue);
+                    }
+                    break;
                 case OnlineMatchEventKind.RematchStarted:
                     _dice.ApplyExternalRematch();
                     break;
                 case OnlineMatchEventKind.ReturnedToLobby:
-                    _dice.ApplyExternalReturnToLobby();
+                    _service.HandleReturnedToLobbyFromHost();
                     break;
                 case OnlineMatchEventKind.AuctionStarted:
                     _lobby.Session.ApplyAuthoritativeAuctionStarted(matchEvent.IntValue, matchEvent.SecondaryIntValue);
@@ -718,6 +754,11 @@ namespace Ropoly.Multiplayer
 
         private OnlineMatchEventData ApplyHostRematch()
         {
+            if (_lobby?.Session?.State?.Phase != MatchPhase.Finished)
+            {
+                return null;
+            }
+
             _dice.ApplyExternalRematch();
             return new OnlineMatchEventData
             {
@@ -727,11 +768,13 @@ namespace Ropoly.Multiplayer
 
         private OnlineMatchEventData ApplyHostReturnToLobby()
         {
-            _dice.ApplyExternalReturnToLobby();
-            return new OnlineMatchEventData
+            if (_lobby?.Session?.State?.Phase != MatchPhase.Finished)
             {
-                Kind = OnlineMatchEventKind.ReturnedToLobby
-            };
+                return null;
+            }
+
+            _service.ReturnMatchToLobbyAsync();
+            return null;
         }
 
         private void HandleLobbyMatchStarted(LocalMatchSession session)

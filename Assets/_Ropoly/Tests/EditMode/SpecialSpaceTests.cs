@@ -61,32 +61,33 @@ namespace Ropoly.Tests.EditMode
             LocalMatchSession session = CreateSession();
 
             // Player 0 rolls to land on tile 30 (Go to Detention)
-            // Roll 1: from 0, (6, 5) -> 11
-            Assert.That(session.TryRollDice(new FixedDiceRollSource(6, 5), out _), Is.True);
+            // Roll 1: from 0, (4, 6) -> 10 (Detention / Just Visiting)
+            Assert.That(session.TryRollDice(new FixedDiceRollSource(4, 6), out _), Is.True);
             Assert.That(session.TryBeginMovement(out _), Is.True);
             Assert.That(session.TryCompleteMovement(), Is.True);
             Assert.That(session.TryAdvanceTurn(), Is.True);
 
-            // Player 1 roll: (1, 2) -> 3
+            // Player 1 roll: (1, 2) -> 3 (Bengaluru)
+            Assert.That(session.TryRollDice(new FixedDiceRollSource(1, 2), out _), Is.True);
+            Assert.That(session.TryBeginMovement(out _), Is.True);
+            Assert.That(session.TryCompleteMovement(), Is.True);
+            Assert.That(session.TryDeclineCurrentProperty(), Is.True);
+            Assert.That(session.TryAdvanceTurn(), Is.True);
+
+            // Player 0 roll 2: from 10, (4, 6) -> 20 (Vacation)
+            Assert.That(session.TryRollDice(new FixedDiceRollSource(4, 6), out _), Is.True);
+            Assert.That(session.TryBeginMovement(out _), Is.True);
+            Assert.That(session.TryCompleteMovement(), Is.True);
+            Assert.That(session.TryAdvanceTurn(), Is.True);
+
+            // Player 1 roll: (1, 2) -> 6 (Income Fee)
             Assert.That(session.TryRollDice(new FixedDiceRollSource(1, 2), out _), Is.True);
             Assert.That(session.TryBeginMovement(out _), Is.True);
             Assert.That(session.TryCompleteMovement(), Is.True);
             Assert.That(session.TryAdvanceTurn(), Is.True);
 
-            // Player 0 roll 2: from 11, (5, 6) -> 22
-            Assert.That(session.TryRollDice(new FixedDiceRollSource(5, 6), out _), Is.True);
-            Assert.That(session.TryBeginMovement(out _), Is.True);
-            Assert.That(session.TryCompleteMovement(), Is.True);
-            Assert.That(session.TryAdvanceTurn(), Is.True);
-
-            // Player 1 roll: (1, 2) -> 6
-            Assert.That(session.TryRollDice(new FixedDiceRollSource(1, 2), out _), Is.True);
-            Assert.That(session.TryBeginMovement(out _), Is.True);
-            Assert.That(session.TryCompleteMovement(), Is.True);
-            Assert.That(session.TryAdvanceTurn(), Is.True);
-
-            // Player 0 roll 3: from 22, (4, 4) -> lands on 30!
-            Assert.That(session.TryRollDice(new FixedDiceRollSource(4, 4), out _), Is.True);
+            // Player 0 roll 3: from 20, (4, 6) -> lands on 30!
+            Assert.That(session.TryRollDice(new FixedDiceRollSource(4, 6), out _), Is.True);
             Assert.That(session.TryBeginMovement(out PlayerMovement m), Is.True);
             Assert.That(m.DestinationIndex, Is.EqualTo(30));
 
@@ -149,12 +150,14 @@ namespace Ropoly.Tests.EditMode
             Assert.That(session.State.Turn.RolledDoublesToEscapeDetention, Is.True);
             Assert.That(session.State.Turn.Phase, Is.EqualTo(TurnPhase.AwaitingMovement));
 
-            // Moves 8 spaces (from 10 to 18)
+            // Moves 8 spaces (from 10 to 18, Osaka)
             Assert.That(session.TryBeginMovement(out PlayerMovement m), Is.True);
             Assert.That(m.DestinationIndex, Is.EqualTo(18));
             Assert.That(session.State.Players[0].BoardPosition, Is.EqualTo(18));
 
             Assert.That(session.TryCompleteMovement(), Is.True);
+            Assert.That(session.State.Turn.Phase, Is.EqualTo(TurnPhase.AwaitingPropertyDecision));
+            Assert.That(session.TryDeclineCurrentProperty(), Is.True);
             Assert.That(session.State.Turn.Phase, Is.EqualTo(TurnPhase.AwaitingTurnEnd));
             Assert.That(session.State.Turn.CanRollAgain, Is.False, "Escaping jail with doubles should not give an extra roll.");
         }
@@ -177,6 +180,7 @@ namespace Ropoly.Tests.EditMode
             Assert.That(session.TryRollDice(new FixedDiceRollSource(1, 2), out _), Is.True);
             Assert.That(session.TryBeginMovement(out _), Is.True);
             Assert.That(session.TryCompleteMovement(), Is.True);
+            Assert.That(session.TryDeclineCurrentProperty(), Is.True);
             Assert.That(session.TryAdvanceTurn(), Is.True);
 
             // Turn 2 in detention: rolls non-doubles (1, 4)
@@ -298,12 +302,14 @@ namespace Ropoly.Tests.EditMode
         {
             LocalMatchSession session = CreateSession();
 
-            // Give Player 0 ownership of Delhi (tile 1)
-            session.State.Properties[0].TryAssignOwner(0);
-            int rentAmount = session.State.Properties[0].RentValues[0];
+            // Give Player 0 ownership of Bengaluru (tile 3)
+            Assert.That(session.TryGetPropertyAt(3, out PropertyState bengaluru), Is.True);
+            bengaluru.TryAssignOwner(0);
+            int rentAmount = bengaluru.RentValues[0];
 
-            // Send Player 0 to detention
+            // Send Player 0 to detention and complete their failed roll turn
             session.SendPlayerToDetention(0);
+            Assert.That(session.TryRollDice(new FixedDiceRollSource(2, 4), out _), Is.True);
             int p0CashBefore = session.State.Players[0].Cash;
             int p1CashBefore = session.State.Players[1].Cash;
 
@@ -311,8 +317,8 @@ namespace Ropoly.Tests.EditMode
             Assert.That(session.TryAdvanceTurn(), Is.True);
             Assert.That(session.State.Turn.CurrentPlayerIndex, Is.EqualTo(1));
 
-            // Player 1 rolls (0, 1) -> moves to tile 1 (Delhi)
-            Assert.That(session.TryRollDice(new FixedDiceRollSource(1, 1), out _), Is.True);
+            // Player 1 rolls (1, 2) -> moves to tile 3 (Bengaluru)
+            Assert.That(session.TryRollDice(new FixedDiceRollSource(1, 2), out _), Is.True);
             Assert.That(session.TryBeginMovement(out _), Is.True);
             Assert.That(session.TryCompleteMovement(), Is.True);
 
@@ -326,10 +332,10 @@ namespace Ropoly.Tests.EditMode
         {
             LocalMatchSession session = CreateSession();
 
-            // Tile 4 is Income Fee ($200)
-            Assert.That(session.TryRollDice(new FixedDiceRollSource(1, 3), out _), Is.True);
+            // Tile 6 is Income Fee ($200) on ClassicWorldBoard
+            Assert.That(session.TryRollDice(new FixedDiceRollSource(2, 4), out _), Is.True);
             Assert.That(session.TryBeginMovement(out PlayerMovement m), Is.True);
-            Assert.That(m.DestinationIndex, Is.EqualTo(4));
+            Assert.That(m.DestinationIndex, Is.EqualTo(6));
 
             Assert.That(session.TryCompleteMovement(), Is.True);
 
@@ -347,11 +353,12 @@ namespace Ropoly.Tests.EditMode
             session.State.MutablePlayers[0].TrySpendCash(1400);
             Assert.That(session.State.Players[0].Cash, Is.EqualTo(100));
 
-            // Give property to Player 0
-            session.State.Properties[0].TryAssignOwner(0);
+            // Give high-value property (New York, tile 39, mortgage $200) to Player 0
+            Assert.That(session.TryGetPropertyAt(39, out PropertyState newYork), Is.True);
+            newYork.TryAssignOwner(0);
 
-            // Move to Income Fee (tile 4, $200)
-            Assert.That(session.TryRollDice(new FixedDiceRollSource(2, 2), out _), Is.True);
+            // Move to Income Fee (tile 6, $200)
+            Assert.That(session.TryRollDice(new FixedDiceRollSource(2, 4), out _), Is.True);
             Assert.That(session.TryBeginMovement(out _), Is.True);
             Assert.That(session.TryCompleteMovement(), Is.True);
 
@@ -359,8 +366,8 @@ namespace Ropoly.Tests.EditMode
             Assert.That(session.State.Turn.RentPayment.Amount, Is.EqualTo(200));
             Assert.That(session.State.Turn.RentPayment.OwnerPlayerIndex, Is.EqualTo(PropertyState.UnownedPlayerIndex));
 
-            // Mortgage property to raise cash
-            session.TryMortgageProperty(session.State.Properties[0].TileIndex);
+            // Mortgage property to raise cash ($100 + $200 = $300)
+            Assert.That(session.TryMortgageProperty(newYork.TileIndex), Is.EqualTo(AssetLiquidationResult.Success));
             Assert.That(session.State.Players[0].Cash, Is.GreaterThanOrEqualTo(200));
 
             Assert.That(session.TryPayCurrentDebt(), Is.EqualTo(RentPaymentResult.Success));
@@ -374,8 +381,8 @@ namespace Ropoly.Tests.EditMode
 
             Assert.That(session.VacationPool, Is.EqualTo(100));
 
-            // Player 0 pays Income Fee of $200
-            Assert.That(session.TryRollDice(new FixedDiceRollSource(2, 2), out _), Is.True);
+            // Player 0 pays Income Fee of $200 at tile 6
+            Assert.That(session.TryRollDice(new FixedDiceRollSource(2, 4), out _), Is.True);
             Assert.That(session.TryBeginMovement(out _), Is.True);
             Assert.That(session.TryCompleteMovement(), Is.True);
 
@@ -423,8 +430,8 @@ namespace Ropoly.Tests.EditMode
 
             LocalMatchSession session = CreateSession(customDecks: decks);
 
-            // Move Player 0 to tile 7 (Local Opportunity)
-            Assert.That(session.TryRollDice(new FixedDiceRollSource(3, 4), out _), Is.True);
+            // Move Player 0 to tile 8 (Local Opportunity on ClassicWorldBoard)
+            Assert.That(session.TryRollDice(new FixedDiceRollSource(3, 5), out _), Is.True);
             Assert.That(session.TryBeginMovement(out _), Is.True);
             Assert.That(session.TryCompleteMovement(), Is.True);
 
@@ -454,8 +461,8 @@ namespace Ropoly.Tests.EditMode
             LocalMatchSession session = CreateSession(customDecks: decks);
             int cashBefore = session.State.Players[0].Cash;
 
-            // Move to tile 7 (Local Opportunity)
-            Assert.That(session.TryRollDice(new FixedDiceRollSource(3, 4), out _), Is.True);
+            // Move to tile 8 (Local Opportunity on ClassicWorldBoard)
+            Assert.That(session.TryRollDice(new FixedDiceRollSource(3, 5), out _), Is.True);
             Assert.That(session.TryBeginMovement(out _), Is.True);
             Assert.That(session.TryCompleteMovement(), Is.True);
 
@@ -500,8 +507,8 @@ namespace Ropoly.Tests.EditMode
             // Expected repair cost: (2 * 25) + (1 * 100) = $150
             int cashBefore = session.State.Players[0].Cash;
 
-            // Move to tile 7 (Local Opportunity)
-            Assert.That(session.TryRollDice(new FixedDiceRollSource(3, 4), out _), Is.True);
+            // Move to tile 8 (Local Opportunity on ClassicWorldBoard)
+            Assert.That(session.TryRollDice(new FixedDiceRollSource(3, 5), out _), Is.True);
             Assert.That(session.TryBeginMovement(out _), Is.True);
             Assert.That(session.TryCompleteMovement(), Is.True);
 

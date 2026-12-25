@@ -6,20 +6,32 @@ using Ropoly.Core.Board;
 using Ropoly.Core.Cards;
 using Ropoly.Core.Match;
 using Ropoly.Core.Time;
+using Ropoly.Infrastructure.Content.Board;
+using UnityEditor;
 
 namespace Ropoly.Tests.EditMode
 {
     [TestFixture]
     public sealed class MatchEndingTests
     {
+        private const string DefaultBoardPath =
+            "Assets/_Ropoly/Content/Boards/ClassicWorld/ClassicWorldBoard.asset";
+
         private static readonly string[] CreatureIds =
         {
             "pip", "bubu", "sunny", "peach", "mochi", "nibi", "poppy", "bean"
         };
 
+        private static BoardSnapshot LoadDefaultBoard()
+        {
+            BoardDefinition definition = AssetDatabase.LoadAssetAtPath<BoardDefinition>(DefaultBoardPath);
+            Assert.That(definition, Is.Not.Null, "Default world board asset is missing.");
+            return definition.CreateSnapshot();
+        }
+
         private LocalMatchSession CreateStartedSession(int playerCount = 2, int startingCash = 1500)
         {
-            var session = new LocalMatchSession(playerCount, startingCash, CreatureIds);
+            var session = new LocalMatchSession(playerCount, startingCash, CreatureIds, LoadDefaultBoard());
             for (int i = 0; i < playerCount; i++)
             {
                 session.TrySelectCreature(i, CreatureIds[i]);
@@ -188,10 +200,10 @@ namespace Ropoly.Tests.EditMode
                 playerCount: 2,
                 startingCash: 1500,
                 availableCreatureIds: CreatureIds,
-                board: null,
+                board: LoadDefaultBoard(),
                 passStartCash: 200,
                 mortgageEnabled: true,
-                turnDurationSeconds: 60,
+                turnDurationSeconds: 120,
                 disconnectGraceSeconds: 30,
                 clock: testClock);
 

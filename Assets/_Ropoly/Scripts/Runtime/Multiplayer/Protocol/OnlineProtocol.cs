@@ -81,7 +81,8 @@ namespace Ropoly.Multiplayer.Protocol
         AuctionStarted,
         AuctionBidPlaced,
         AuctionPlayerPassed,
-        AuctionCompleted
+        AuctionCompleted,
+        TradeProposalRejected
     }
 
     [Serializable]

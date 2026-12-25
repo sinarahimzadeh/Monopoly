@@ -169,6 +169,7 @@ namespace Ropoly.Presentation.Dice
         private bool _externalAuthorityConfigured;
         private bool _externalSimulationAuthority;
         private int _localSeatIndex = -1;
+        private bool _canManageMatchEnd = true;
         private readonly BotTurnPacer _botPacer = new BotTurnPacer();
 
         public int PendingUpgradeTileIndex => _pendingUpgradeTileIndex;
@@ -262,6 +263,7 @@ namespace Ropoly.Presentation.Dice
                     onReturnToMainMenu: HandleReturnToMainMenuAction);
             }
 
+            _matchResultsView?.SetMatchEndControlsEnabled(_canManageMatchEnd);
             if (_auctionDialogView == null)
             {
                 _auctionDialogView = GetComponentInChildren<AuctionDialogView>(true);
@@ -609,6 +611,12 @@ namespace Ropoly.Presentation.Dice
             RefreshExternalButtonAvailability();
         }
 
+        public void SetMatchEndAuthority(bool canManageMatchEnd)
+        {
+            _canManageMatchEnd = canManageMatchEnd;
+            _matchResultsView?.SetMatchEndControlsEnabled(canManageMatchEnd);
+        }
+
         public void SetExternalInputAllowed(bool allowed)
         {
             if (_externalCommandHandler == null || _externalInputAllowed == allowed)
@@ -920,6 +928,11 @@ namespace Ropoly.Presentation.Dice
             }
 
             _boardPreview.ClearRoundReport();
+            _pendingOffer = null;
+            _pendingUpgradeTileIndex = -1;
+            _botPacer.Reset();
+            _tradeDialogView?.CloseAllModals();
+            _propertyDetailDialogView?.Hide();
             _debtResolutionView?.Hide();
             _matchResultsView?.Hide();
             _auctionDialogView?.Close();
@@ -2273,12 +2286,23 @@ namespace Ropoly.Presentation.Dice
 
         public bool ApplyExternalProposeTrade(TradeOffer offer)
         {
+            return ApplyExternalProposeTrade(offer, out _);
+        }
+
+        public bool ApplyExternalProposeTrade(TradeOffer offer, out TradeOfferResult result)
+        {
             if (_lobby?.Session == null || offer == null)
             {
+                result = TradeOfferResult.InvalidPlayers;
                 return false;
             }
 
-            return _lobby.Session.TryProposeTrade(offer, out _);
+            return _lobby.Session.TryProposeTrade(offer, out result);
+        }
+
+        public void ApplyExternalTradeProposalRejected(TradeOfferResult reason)
+        {
+            _tradeDialogView?.HandleProposalRejected(reason);
         }
 
         public bool ApplyExternalAcceptTrade(int playerIndex)

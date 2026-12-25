@@ -130,7 +130,15 @@ namespace Ropoly.Multiplayer
             BuildOverlay(canvasTransform);
             _service.ConnectionStateChanged += HandleConnectionStateChanged;
             _service.LobbyStateChanged += HandleLobbyStateChanged;
-            Refresh();
+            if (_service.IsOnlineSession &&
+                _service.State is OnlineConnectionState.InLobby or OnlineConnectionState.StartingMatch)
+            {
+                OpenOnlineMenu();
+            }
+            else
+            {
+                Refresh();
+            }
         }
 
         private void OnDestroy()

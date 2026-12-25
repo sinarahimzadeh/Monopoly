@@ -108,6 +108,7 @@ namespace Ropoly.Tests.EditMode
             };
 
             // Player 1 is in debt and does not resolve it in time
+            RentPayment pendingPayment = session.State.Turn.RentPayment;
             testClock.AdvanceSeconds(61);
             bool stateChanged = session.Tick();
 
@@ -115,7 +116,7 @@ namespace Ropoly.Tests.EditMode
             Assert.That(eliminatedPlayer, Is.EqualTo(1));
             Assert.That(eliminatedReason, Is.EqualTo(EliminationReason.DebtTimeout));
             Assert.That(session.State.Players[1].IsEliminated, Is.True);
-            Assert.That(session.State.Turn.RentPayment.Status, Is.EqualTo(RentPaymentStatus.CancelledByBankruptcy));
+            Assert.That(pendingPayment.Status, Is.EqualTo(RentPaymentStatus.CancelledByBankruptcy));
 
             // Turn advances to Player 2
             Assert.That(session.State.Phase, Is.EqualTo(MatchPhase.InProgress));
@@ -199,7 +200,7 @@ namespace Ropoly.Tests.EditMode
             var testClock = new TestClock(initialTime);
             LocalMatchSession session = CreateSession(
                 playerCount: 3,
-                turnDurationSeconds: 60,
+                turnDurationSeconds: 120,
                 disconnectGraceSeconds: 60,
                 clock: testClock);
 
@@ -230,7 +231,7 @@ namespace Ropoly.Tests.EditMode
             var testClock = new TestClock(initialTime);
             LocalMatchSession session = CreateSession(
                 playerCount: 3,
-                turnDurationSeconds: 60,
+                turnDurationSeconds: 120,
                 disconnectGraceSeconds: 60,
                 clock: testClock);
 
@@ -243,7 +244,7 @@ namespace Ropoly.Tests.EditMode
             Assert.That(session.State.Players[1].IsEliminated, Is.True);
 
             // Player 0 finishes turn
-            session.TryRollDice(new FixedDiceRollSource(1, 1), out _);
+            session.TryRollDice(new FixedDiceRollSource(1, 2), out _);
             session.TryBeginMovement(out _);
             session.TryCompleteMovement();
             session.TryAdvanceTurn();
