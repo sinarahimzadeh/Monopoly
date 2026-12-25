@@ -983,6 +983,7 @@ namespace Ropoly.Presentation.Dice
 
         private IEnumerator AnimateRoll(DiceRoll roll)
         {
+            GameAudio.PlayDice();
             _primaryButton.interactable = false;
             _primaryButtonLabel.text = "ROLLING...";
             _resultLabel.text = "DICE IN THE AIR";
@@ -1108,6 +1109,7 @@ namespace Ropoly.Presentation.Dice
                     yield return null;
                 }
 
+                GameAudio.PlayStep(landing: true);
                 token.transform.position = targetPos;
                 _boardPreview.SetPlayerTile(playerIndex, detentionTileIndex);
                 _lobby.RefreshRestingTokenPositions();
@@ -1415,6 +1417,7 @@ namespace Ropoly.Presentation.Dice
                 {
                     lastBouncedStep++;
                     bool isLanding = lastBouncedStep == totalSteps;
+                    GameAudio.PlayStep(isLanding);
                     _boardPreview.BounceTile(
                         tileIndices[lastBouncedStep],
                         isLanding ? _moveLandingBounceStrength : _movePassBounceStrength);
@@ -1428,6 +1431,7 @@ namespace Ropoly.Presentation.Dice
             {
                 lastBouncedStep++;
                 bool isLanding = lastBouncedStep == totalSteps;
+                    GameAudio.PlayStep(isLanding);
                 _boardPreview.BounceTile(
                     tileIndices[lastBouncedStep],
                     isLanding ? _moveLandingBounceStrength : _movePassBounceStrength);

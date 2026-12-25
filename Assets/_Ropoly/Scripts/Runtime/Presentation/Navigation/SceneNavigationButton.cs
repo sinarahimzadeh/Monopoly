@@ -39,17 +39,14 @@ namespace Ropoly.Presentation.Navigation
         {
             Transform canvas = panelTransform.parent;
             RawImage backdrop = canvas.Find("GeneratedPlaceholderBackground")?.GetComponent<RawImage>();
-            Texture2D panorama = Resources.Load<Texture2D>("WorldTourPanorama");
-            if (backdrop != null && panorama != null)
+            if (backdrop != null)
             {
-                backdrop.texture = panorama;
-                var fitter = backdrop.GetComponent<AspectRatioFitter>() ?? backdrop.gameObject.AddComponent<AspectRatioFitter>();
-                fitter.aspectRatio = (float)panorama.width / panorama.height;
-                fitter.aspectMode = AspectRatioFitter.AspectMode.EnvelopeParent;
+                backdrop.texture = null;
+                backdrop.color = RopolyUiTheme.Backdrop;
                 Image wash = canvas.Find("AtmosphereOverlay")?.GetComponent<Image>();
                 if (wash != null)
                 {
-                    wash.color = new Color32(4, 24, 38, 28);
+                    wash.color = Color.clear;
                 }
             }
 

@@ -145,7 +145,6 @@ namespace Ropoly.Presentation.Board
         private bool _appearanceLoaded;
         private RoundReportLog _roundReportLog;
         private Transform _generatedRoot;
-        private Transform _tableArtwork;
         private TMP_FontAsset _font;
         private TMP_Text _statusText;
         private TMP_Text _statusShadowText;
@@ -841,12 +840,6 @@ namespace Ropoly.Presentation.Board
         {
             // Reserve space for both sidebars at narrower desktop aspect ratios.
             camera.orthographicSize = Mathf.Max(9.92f, 16.65f / camera.aspect);
-            if (_tableArtwork != null)
-            {
-                // Cover the viewport, including the foreshortening of the tilted table.
-                float width = 2f * camera.orthographicSize * Mathf.Max(camera.aspect + 0.03f, 1.98f);
-                _tableArtwork.localScale = new Vector3(width, width * 9f / 16f, 1f);
-            }
         }
 
         private void HandleTileClicked(int tileIndex)
@@ -1065,19 +1058,8 @@ namespace Ropoly.Presentation.Board
                 out _,
                 out _, out _, out _, out _, out _, out _, out _, out _);
 
-            // A dim print behind the board ties the playing surface to the menu artwork.
-            Texture2D panorama = _appearance.PresetId == BoardVisualThemeCatalog.DefaultPresetId
-                ? Resources.Load<Texture2D>("WorldTourPanorama") : null;
-            if (panorama != null)
-            {
-                _tableArtwork = CreateCardQuad("Tabletop Surface", new Vector3(0f, -0.23f, 0f),
-                    new Vector2(38f, 22.5f), panorama, new Color32(60, 85, 104, 255), _generatedRoot).transform;
-            }
-            else
-            {
-                CreateCube("Tabletop Surface", new Vector3(0f, -0.26f, 0f),
-                    new Vector3(54f, 0.08f, 54f), tableBg, false, _generatedRoot, lit: true, smoothness: 0.06f);
-            }
+            CreateCube("Tabletop Surface", new Vector3(0f, -0.26f, 0f),
+                new Vector3(100f, 0.08f, 100f), tableBg, false, _generatedRoot, lit: true, smoothness: 0.06f);
 
             // Soft ambient drop shadow cast by the board slab onto the table
             CreateTransparentTexturedQuad(
@@ -1913,7 +1895,7 @@ namespace Ropoly.Presentation.Board
             }
 
             string initialStatus = GameDialogCatalog.Get(GameDialogKeys.LobbyChooseCreature);
-            Vector3 statusPos = new Vector3(0f, 0.235f, -3.30f);
+            Vector3 statusPos = new Vector3(0f, 0.235f, -1.60f);
             Vector2 statusBounds = new Vector2(10.6f, 0.72f);
 
             TextMeshPro statusText = CreateWorldText(
@@ -1946,7 +1928,7 @@ namespace Ropoly.Presentation.Board
                 typeof(CanvasScaler),
                 typeof(GraphicRaycaster));
             canvasObject.transform.SetParent(_generatedRoot, false);
-            canvasObject.transform.SetPositionAndRotation(new Vector3(0f, 0.24f, -4.94f), rotation);
+            canvasObject.transform.SetPositionAndRotation(new Vector3(0f, 0.24f, -3.25f), rotation);
             canvasObject.transform.localScale = Vector3.one * WorldScale;
 
             Canvas canvas = canvasObject.GetComponent<Canvas>();

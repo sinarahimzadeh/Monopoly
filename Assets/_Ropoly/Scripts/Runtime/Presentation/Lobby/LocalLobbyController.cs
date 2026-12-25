@@ -89,15 +89,7 @@ namespace Ropoly.Presentation.Lobby
         private int _onlineLocalSeat = -1;
         private int _localChatSenderSeat;
 
-        private Button _playersTabButton;
-        private Button _logTabButton;
-        private TMP_Text _logTabLabel;
-        private GameObject _hudLogPanel;
-        private ScrollRect _hudLogScrollRect;
-        private RectTransform _hudLogContentRect;
-        private TMP_Text _hudLogText;
         private TMP_Text _hudStatusText;
-        private bool _showingLogTab;
 
         private GameObject _myPropertiesPanel;
         private TMP_Text _myPropertiesTitleText;
@@ -154,14 +146,8 @@ namespace Ropoly.Presentation.Lobby
             BindInterface();
             EnsureRulesButton();
             StyleGameInterface();
-            EnsureHudLogDrawer();
             EnsureMyPropertiesPanel();
             EnsureGroupChat();
-            if (_boardPreview != null)
-            {
-                _boardPreview.RoundReportUpdated -= HandleRoundReportUpdated;
-                _boardPreview.RoundReportUpdated += HandleRoundReportUpdated;
-            }
             _lobbyOverlay.SetActive(true);
             _matchHudPanel.SetActive(false);
             if (_myPropertiesPanel != null)
@@ -785,8 +771,8 @@ namespace Ropoly.Presentation.Lobby
                 RectTransform hudRect = _matchHudPanel.transform as RectTransform;
                 if (hudRect != null)
                 {
-                    hudRect.sizeDelta = new Vector2(338f, 590f);
-                    hudRect.anchoredPosition = new Vector2(-190f, 120f);
+                    hudRect.sizeDelta = new Vector2(338f, 546f);
+                    hudRect.anchoredPosition = new Vector2(-190f, 141f);
                 }
 
                 Transform title = _matchHudPanel.transform.Find("Title");
@@ -811,7 +797,7 @@ namespace Ropoly.Presentation.Lobby
                         statusRect.anchorMin = new Vector2(0.5f, 1f);
                         statusRect.anchorMax = new Vector2(0.5f, 1f);
                         statusRect.pivot = new Vector2(0.5f, 0.5f);
-                        statusRect.anchoredPosition = new Vector2(0f, -82f);
+                        statusRect.anchoredPosition = new Vector2(0f, -55f);
                         statusRect.sizeDelta = new Vector2(298f, 18f);
                     }
 
@@ -840,7 +826,7 @@ namespace Ropoly.Presentation.Lobby
                     rowRect.anchorMax = new Vector2(0.5f, 1f);
                     rowRect.pivot = new Vector2(0.5f, 0.5f);
                     rowRect.sizeDelta = new Vector2(298f, 64f);
-                    rowRect.anchoredPosition = new Vector2(0f, -133f - (index * 71f));
+                    rowRect.anchoredPosition = new Vector2(0f, -105f - (index * 71f));
                 }
 
                 _hudRows[index].SetTurnActive(false);
@@ -865,20 +851,6 @@ namespace Ropoly.Presentation.Lobby
                 scrim.rectTransform.offsetMax = Vector2.zero;
                 scrim.transform.parent.Find("Header")?.SetAsLastSibling();
 
-                Texture2D panorama = Resources.Load<Texture2D>("WorldTourPanorama");
-                if (panorama != null && scrim.transform.Find("Panorama") == null)
-                {
-                    var background = new GameObject("Panorama", typeof(RectTransform), typeof(RawImage));
-                    background.transform.SetParent(scrim.transform, false);
-                    background.transform.SetAsFirstSibling();
-                    var image = background.GetComponent<RawImage>();
-                    image.texture = panorama;
-                    image.color = new Color32(108, 132, 150, 255);
-                    image.raycastTarget = false;
-                    var fitter = background.AddComponent<AspectRatioFitter>();
-                    fitter.aspectRatio = (float)panorama.width / panorama.height;
-                    fitter.aspectMode = AspectRatioFitter.AspectMode.EnvelopeParent;
-                }
             }
 
             TMP_Text title = panel.Find("Title").GetComponent<TMP_Text>();
@@ -910,209 +882,6 @@ namespace Ropoly.Presentation.Lobby
             _readyStatus.rectTransform.sizeDelta = new Vector2(360f, 50f);
         }
 
-        private void EnsureHudLogDrawer()
-        {
-            if (_matchHudPanel == null || _hudLogPanel != null)
-            {
-                return;
-            }
-
-            TMP_FontAsset font = _selectionPrompt != null ? _selectionPrompt.font : null;
-
-            // Segmented switcher row ("PLAYERS" | "MATCH LOG") directly under the HUD title
-            GameObject switcher = new GameObject("HudTabSwitcher", typeof(RectTransform));
-            switcher.transform.SetParent(_matchHudPanel.transform, false);
-            RectTransform swRect = switcher.GetComponent<RectTransform>();
-            swRect.anchorMin = new Vector2(0.5f, 1f);
-            swRect.anchorMax = new Vector2(0.5f, 1f);
-            swRect.pivot = new Vector2(0.5f, 0.5f);
-            swRect.anchoredPosition = new Vector2(0f, -56f);
-            swRect.sizeDelta = new Vector2(298f, 28f);
-
-            _playersTabButton = CreateHudTabButton(switcher.transform, "PlayersTabButton", "PLAYERS", -76f, font, out _);
-            _playersTabButton.onClick.AddListener(() => SetHudTab(showLog: false));
-
-            _logTabButton = CreateHudTabButton(switcher.transform, "LogTabButton", "MATCH LOG", 76f, font, out _logTabLabel);
-            _logTabButton.onClick.AddListener(() => SetHudTab(showLog: true));
-
-            // Scrollable Match Log panel occupying the player list slot area when active
-            GameObject logPanel = new GameObject("HudMatchLogPanel", typeof(RectTransform), typeof(CanvasRenderer), typeof(Image), typeof(ScrollRect));
-            logPanel.transform.SetParent(_matchHudPanel.transform, false);
-            RectTransform logRect = logPanel.GetComponent<RectTransform>();
-            logRect.anchorMin = new Vector2(0.5f, 1f);
-            logRect.anchorMax = new Vector2(0.5f, 1f);
-            logRect.pivot = new Vector2(0.5f, 1f);
-            logRect.anchoredPosition = new Vector2(0f, -96f);
-            logRect.sizeDelta = new Vector2(298f, 282f);
-            RopolyUiTheme.ApplyCard(logPanel.GetComponent<Image>(), RopolyUiTheme.SubPanelBackground);
-
-            GameObject viewport = new GameObject("Viewport", typeof(RectTransform), typeof(Image), typeof(RectMask2D));
-            viewport.transform.SetParent(logPanel.transform, false);
-            RectTransform vpRect = viewport.GetComponent<RectTransform>();
-            vpRect.anchorMin = Vector2.zero;
-            vpRect.anchorMax = Vector2.one;
-            vpRect.offsetMin = new Vector2(10f, 10f);
-            vpRect.offsetMax = new Vector2(-10f, -10f);
-            Image vpImg = viewport.GetComponent<Image>();
-            vpImg.color = new Color(0f, 0f, 0f, 0.004f);
-
-            GameObject content = new GameObject("Content", typeof(RectTransform), typeof(VerticalLayoutGroup), typeof(ContentSizeFitter));
-            content.transform.SetParent(viewport.transform, false);
-            RectTransform contentRect = content.GetComponent<RectTransform>();
-            contentRect.anchorMin = new Vector2(0f, 1f);
-            contentRect.anchorMax = new Vector2(1f, 1f);
-            contentRect.pivot = new Vector2(0.5f, 1f);
-            contentRect.sizeDelta = Vector2.zero;
-
-            VerticalLayoutGroup vlg = content.GetComponent<VerticalLayoutGroup>();
-            vlg.childControlWidth = true;
-            vlg.childControlHeight = true;
-            vlg.childForceExpandWidth = true;
-            vlg.childForceExpandHeight = false;
-
-            ContentSizeFitter csf = content.GetComponent<ContentSizeFitter>();
-            csf.horizontalFit = ContentSizeFitter.FitMode.Unconstrained;
-            csf.verticalFit = ContentSizeFitter.FitMode.PreferredSize;
-
-            GameObject textObj = new GameObject("LogText", typeof(RectTransform), typeof(TextMeshProUGUI));
-            textObj.transform.SetParent(content.transform, false);
-            TextMeshProUGUI logText = textObj.GetComponent<TextMeshProUGUI>();
-            if (font != null)
-            {
-                logText.font = font;
-            }
-            logText.fontSize = 13f;
-            logText.color = new Color(0.84f, 0.87f, 0.96f, 1f);
-            logText.alignment = TextAlignmentOptions.TopLeft;
-            logText.textWrappingMode = TextWrappingModes.Normal;
-            logText.overflowMode = TextOverflowModes.Overflow;
-            logText.lineSpacing = 6f;
-            logText.raycastTarget = false;
-            logText.text = "No match actions recorded yet.";
-
-            ScrollRect scroll = logPanel.GetComponent<ScrollRect>();
-            scroll.horizontal = false;
-            scroll.vertical = true;
-            scroll.viewport = vpRect;
-            scroll.content = contentRect;
-            scroll.scrollSensitivity = 24f;
-            scroll.movementType = ScrollRect.MovementType.Clamped;
-
-            _hudLogPanel = logPanel;
-            _hudLogScrollRect = scroll;
-            _hudLogContentRect = contentRect;
-            _hudLogText = logText;
-
-            SetHudTab(showLog: false);
-        }
-
-        private static Button CreateHudTabButton(
-            Transform parent,
-            string name,
-            string labelText,
-            float xPos,
-            TMP_FontAsset font,
-            out TMP_Text label)
-        {
-            GameObject go = new GameObject(name, typeof(RectTransform), typeof(CanvasRenderer), typeof(Image), typeof(Button));
-            go.transform.SetParent(parent, false);
-            RectTransform rect = go.GetComponent<RectTransform>();
-            rect.anchoredPosition = new Vector2(xPos, 0f);
-            rect.sizeDelta = new Vector2(144f, 28f);
-
-            GameObject txtObj = new GameObject("Label", typeof(RectTransform), typeof(TextMeshProUGUI));
-            txtObj.transform.SetParent(go.transform, false);
-            RectTransform txtRect = txtObj.GetComponent<RectTransform>();
-            txtRect.anchorMin = Vector2.zero;
-            txtRect.anchorMax = Vector2.one;
-            txtRect.offsetMin = Vector2.zero;
-            txtRect.offsetMax = Vector2.zero;
-
-            TextMeshProUGUI tmp = txtObj.GetComponent<TextMeshProUGUI>();
-            if (font != null)
-            {
-                tmp.font = font;
-            }
-            tmp.text = labelText;
-            tmp.fontSize = 12f;
-            tmp.fontStyle = FontStyles.Bold;
-            tmp.alignment = TextAlignmentOptions.Center;
-            tmp.color = Color.white;
-            tmp.raycastTarget = false;
-            label = tmp;
-
-            Button btn = go.GetComponent<Button>();
-            RopolyUiTheme.ApplyButton(btn, RopolyUiTheme.SecondaryActionColor, usePill: true);
-            return btn;
-        }
-
-        private void SetHudTab(bool showLog)
-        {
-            _showingLogTab = showLog;
-            if (_hudLogPanel != null)
-            {
-                _hudLogPanel.SetActive(showLog);
-            }
-
-            if (_hudStatusText != null)
-            {
-                _hudStatusText.gameObject.SetActive(!showLog);
-            }
-
-            RopolyUiTheme.ApplyButton(
-                _playersTabButton,
-                showLog ? RopolyUiTheme.SecondaryActionColor : RopolyUiTheme.PrimaryActionColor,
-                usePill: true);
-            RopolyUiTheme.ApplyButton(
-                _logTabButton,
-                showLog ? RopolyUiTheme.PrimaryActionColor : RopolyUiTheme.SecondaryActionColor,
-                usePill: true);
-
-            if (_session != null && _session.State.Phase != MatchPhase.Lobby)
-            {
-                RefreshMatchHud();
-            }
-
-            if (showLog)
-            {
-                ScrollHudLogToTop();
-            }
-        }
-
-        private void HandleRoundReportUpdated(string reportText)
-        {
-            if (_hudLogText == null)
-            {
-                return;
-            }
-
-            bool empty = string.IsNullOrWhiteSpace(reportText);
-            _hudLogText.text = empty ? "No match actions recorded yet." : reportText;
-
-            if (_logTabLabel != null)
-            {
-                int lines = empty ? 0 : reportText.Split('\n').Length;
-                _logTabLabel.text = lines > 0 ? $"LOG ({lines})" : "MATCH LOG";
-            }
-
-            if (_showingLogTab)
-            {
-                ScrollHudLogToTop();
-            }
-        }
-
-        private void ScrollHudLogToTop()
-        {
-            if (_hudLogContentRect == null || _hudLogScrollRect == null)
-            {
-                return;
-            }
-
-            Canvas.ForceUpdateCanvases();
-            LayoutRebuilder.ForceRebuildLayoutImmediate(_hudLogContentRect);
-            _hudLogScrollRect.verticalNormalizedPosition = 1f;
-        }
-
         private static void HidePrototypeObject(Transform parent, string childName)
         {
             Transform child = parent.Find(childName);
@@ -1127,11 +896,6 @@ namespace Ropoly.Presentation.Lobby
             if (_boardThemeDialog != null && _boardThemeDialog.IsOpen)
             {
                 _boardThemeDialog.Hide();
-            }
-
-            if (_groupChat != null && _groupChat.IsExpanded)
-            {
-                _groupChat.SetExpanded(false);
             }
 
             EnsureSettingsDialog();
@@ -1181,11 +945,6 @@ namespace Ropoly.Presentation.Lobby
             if (_settingsDialog != null && _settingsDialog.IsOpen)
             {
                 _settingsDialog.Hide();
-            }
-
-            if (_groupChat != null && _groupChat.IsExpanded)
-            {
-                _groupChat.SetExpanded(false);
             }
 
             if (_boardPreview == null)
@@ -1552,7 +1311,7 @@ namespace Ropoly.Presentation.Lobby
             for (int index = 0; index < _hudRows.Length; index++)
             {
                 bool included = index < players.Count;
-                _hudRows[index].gameObject.SetActive(included && !_showingLogTab);
+                _hudRows[index].gameObject.SetActive(included);
                 if (!included)
                 {
                     continue;
@@ -1847,10 +1606,10 @@ namespace Ropoly.Presentation.Lobby
             GameObject panel = new GameObject("MyPropertiesHudPanel", typeof(RectTransform), typeof(CanvasRenderer), typeof(Image));
             panel.transform.SetParent(_matchHudPanel.transform.parent, false);
             RectTransform panelRect = panel.GetComponent<RectTransform>();
-            panelRect.anchorMin = new Vector2(1f, 0.5f);
-            panelRect.anchorMax = new Vector2(1f, 0.5f);
+            panelRect.anchorMin = new Vector2(0f, 0.5f);
+            panelRect.anchorMax = new Vector2(0f, 0.5f);
             panelRect.pivot = new Vector2(0.5f, 0.5f);
-            panelRect.anchoredPosition = new Vector2(-190f, -326f);
+            panelRect.anchoredPosition = new Vector2(190f, -326f);
             panelRect.sizeDelta = new Vector2(338f, 268f);
             RopolyUiTheme.ApplyPanel(panel.GetComponent<Image>(), RopolyUiTheme.PanelBackground);
 

@@ -42,7 +42,9 @@ namespace Ropoly.Tests.PlayMode
             Assert.That(dice.PrimaryButton.interactable, Is.True);
             Assert.That(lobby.Session.State.Turn.Phase, Is.EqualTo(TurnPhase.AwaitingRoll));
 
-            dice.RollDice();
+            // Land on a property so random event cards cannot relocate the token
+            // and invalidate this animation and purchase-flow assertion.
+            Assert.That(dice.ApplyExternalDiceRoll(1, 2), Is.True);
             Assert.That(dice.IsRolling, Is.True);
             Assert.That(lobby.Session.State.Turn.Phase, Is.EqualTo(TurnPhase.AwaitingMovement));
 

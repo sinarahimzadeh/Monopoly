@@ -315,9 +315,9 @@ namespace Ropoly.Presentation.Chat
             _expandedShell = CreatePanel("GroupChatShell", transform, PanelColor);
             SetRect(
                 _expandedShell.GetComponent<RectTransform>(),
-                new Vector2(0f, 0.5f),
-                new Vector2(204f, 42f),
-                new Vector2(364f, 540f));
+                new Vector2(1f, 0f),
+                new Vector2(-190f, 202f),
+                new Vector2(364f, 372f));
             RopolyUiTheme.ApplyPanel(_expandedShell.GetComponent<Image>(), PanelColor);
 
             // Header plate
@@ -625,8 +625,8 @@ namespace Ropoly.Presentation.Chat
             _minimizedBar = CreatePanel("GroupChatMinimizedBar", transform, PanelColor);
             SetRect(
                 _minimizedBar.GetComponent<RectTransform>(),
-                new Vector2(0f, 0f),
-                new Vector2(196f, 38f),
+                new Vector2(1f, 0f),
+                new Vector2(-190f, 38f),
                 new Vector2(360f, 46f));
             Button expandBtn = _minimizedBar.AddComponent<Button>();
             expandBtn.targetGraphic = _minimizedBar.GetComponent<Image>();

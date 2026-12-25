@@ -127,13 +127,11 @@ namespace Ropoly.Presentation.Results
             CreateText("H_Rank", headerRow.transform, "RANK", 13f, FontStyles.Bold,
                 TextAlignmentOptions.Center, new Vector2(-380f, 0f), new Vector2(70f, 24f), MintColor);
             CreateText("H_Player", headerRow.transform, "PLAYER", 13f, FontStyles.Bold,
-                TextAlignmentOptions.Left, new Vector2(-220f, 0f), new Vector2(180f, 24f), MintColor);
+                TextAlignmentOptions.Left, new Vector2(-195f, 0f), new Vector2(230f, 24f), MintColor);
             CreateText("H_Props", headerRow.transform, "PROPERTIES", 13f, FontStyles.Bold,
-                TextAlignmentOptions.Center, new Vector2(-40f, 0f), new Vector2(120f, 24f), MintColor);
-            CreateText("H_Cash", headerRow.transform, "CASH", 13f, FontStyles.Bold,
-                TextAlignmentOptions.Center, new Vector2(100f, 0f), new Vector2(100f, 24f), MintColor);
+                TextAlignmentOptions.Center, new Vector2(40f, 0f), new Vector2(120f, 24f), MintColor);
             CreateText("H_NetWorth", headerRow.transform, "NET WORTH", 13f, FontStyles.Bold,
-                TextAlignmentOptions.Center, new Vector2(230f, 0f), new Vector2(120f, 24f), MintColor);
+                TextAlignmentOptions.Center, new Vector2(205f, 0f), new Vector2(120f, 24f), MintColor);
             CreateText("H_Status", headerRow.transform, "STATUS", 13f, FontStyles.Bold,
                 TextAlignmentOptions.Center, new Vector2(365f, 0f), new Vector2(110f, 24f), MintColor);
 
@@ -247,19 +245,15 @@ namespace Ropoly.Presentation.Results
             // Player Name + Creature
             string creaturePart = !string.IsNullOrEmpty(standing.CreatureId) ? $" ({standing.CreatureId.ToUpperInvariant()})" : "";
             CreateText("Player", row.transform, $"{standing.DisplayName}{creaturePart}", 16f, FontStyles.Bold,
-                TextAlignmentOptions.Left, new Vector2(-220f, 0f), new Vector2(180f, 30f), Color.white);
+                TextAlignmentOptions.Left, new Vector2(-195f, 0f), new Vector2(230f, 30f), Color.white);
 
             // Properties
             CreateText("Props", row.transform, $"{standing.PropertiesCount}", 16f, FontStyles.Normal,
-                TextAlignmentOptions.Center, new Vector2(-40f, 0f), new Vector2(120f, 30f), new Color(0.85f, 0.85f, 0.95f));
-
-            // Cash
-            CreateText("Cash", row.transform, $"${standing.Cash:N0}", 16f, FontStyles.Normal,
-                TextAlignmentOptions.Center, new Vector2(100f, 0f), new Vector2(100f, 30f), MintColor);
+                TextAlignmentOptions.Center, new Vector2(40f, 0f), new Vector2(120f, 30f), new Color(0.85f, 0.85f, 0.95f));
 
             // Net Worth
             CreateText("NetWorth", row.transform, $"${standing.NetWorth:N0}", 17f, FontStyles.Bold,
-                TextAlignmentOptions.Center, new Vector2(230f, 0f), new Vector2(120f, 30f), GoldColor);
+                TextAlignmentOptions.Center, new Vector2(205f, 0f), new Vector2(120f, 30f), GoldColor);
 
             // Status Badge
             string statusStr;
