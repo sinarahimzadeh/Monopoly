@@ -1444,7 +1444,7 @@ namespace Ropoly.Presentation.Lobby
 
             _groupChat.ClearMessages();
             UpdateGroupChatHeaderContext();
-            _groupChat.AppendSystemMessage("PRE-GAME GROUP CHAT READY  •  SAY HELLO!");
+            _groupChat.AppendSystemMessage("Room chat is open.");
             _groupChat.SetVisible(true, expanded: false);
         }
 
@@ -1480,8 +1480,8 @@ namespace Ropoly.Presentation.Lobby
             }
 
             string subtitle = isOnline
-                ? $"{playerCount} PLAYERS  •  LIVE ROOM CHAT"
-                : $"{playerCount} PLAYERS  •  LOCAL GROUP CHAT";
+                ? $"{playerCount} players  •  Online"
+                : $"{playerCount} players  •  Local";
             _groupChat.SetHeaderContext(subtitle, canCycleLocalSender: !isOnline && humanCount > 1);
         }
 

@@ -25,7 +25,7 @@ namespace Ropoly.Presentation.Chat
     }
 
     /// <summary>
-    /// Left-docked group chat drawer supporting live player messaging, quick reactions,
+    /// Match chat panel supporting live player messaging, quick reactions,
     /// unread tracking, and minimize/expand state for both local and online matches.
     /// </summary>
     [DisallowMultipleComponent]
@@ -36,7 +36,6 @@ namespace Ropoly.Presentation.Chat
         private static readonly Color FeedBgColor = RopolyUiTheme.SubPanelBackground;
         private static readonly Color BubbleColor = RopolyUiTheme.CardBackground;
         private static readonly Color SelfBubbleColor = RopolyUiTheme.ActiveCardBackground;
-        private static readonly Color SystemBubbleColor = RopolyUiTheme.PanelBackground;
         private static readonly Color PillInactiveColor = RopolyUiTheme.SecondaryActionColor;
         private static readonly Color InputBgColor = RopolyUiTheme.CardBackground;
         private static readonly Color MintColor = RopolyUiTheme.MintAccent;
@@ -127,7 +126,7 @@ namespace Ropoly.Presentation.Chat
             _canCycleSender = canCycleLocalSender;
             if (_subtitleText != null)
             {
-                _subtitleText.text = string.IsNullOrWhiteSpace(subtitle) ? "ALL PLAYERS" : subtitle.ToUpperInvariant();
+                _subtitleText.text = string.IsNullOrWhiteSpace(subtitle) ? "All players" : subtitle;
             }
 
             if (_senderChipObj != null)
@@ -235,7 +234,7 @@ namespace Ropoly.Presentation.Chat
 
             int idx = _resolveLocalSenderIndex != null ? _resolveLocalSenderIndex() : 0;
             ChatSenderStyle style = GetSenderStyle(idx, null);
-            _senderChipText.text = $"AS: {style.DisplayName}";
+            _senderChipText.text = $"As {style.DisplayName}";
             _senderChipText.color = Color.Lerp(style.AccentColor, Color.white, 0.35f);
         }
 
@@ -288,7 +287,7 @@ namespace Ropoly.Presentation.Chat
         {
             if (_minimizedLabelText != null)
             {
-                _minimizedLabelText.text = "GROUP CHAT";
+                _minimizedLabelText.text = "Group chat";
             }
 
             if (_minimizedBadgeObj != null)
@@ -298,7 +297,7 @@ namespace Ropoly.Presentation.Chat
 
             if (_minimizedBadgeText != null)
             {
-                _minimizedBadgeText.text = $"{_unreadCount} NEW";
+                _minimizedBadgeText.text = $"{_unreadCount} new";
             }
         }
 
@@ -327,41 +326,34 @@ namespace Ropoly.Presentation.Chat
             hpRect.anchorMax = new Vector2(1f, 1f);
             hpRect.pivot = new Vector2(0.5f, 1f);
             hpRect.anchoredPosition = new Vector2(0f, -6f);
-            hpRect.sizeDelta = new Vector2(-12f, 64f);
+            hpRect.sizeDelta = new Vector2(-12f, 56f);
             RopolyUiTheme.ApplyCard(headerPlate.GetComponent<Image>(), HeaderPlateColor);
             headerPlate.GetComponent<Image>().raycastTarget = false;
 
-            GameObject accentStrip = CreatePanel("MintAccent", headerPlate.transform, MintColor);
-            RectTransform stripRect = accentStrip.GetComponent<RectTransform>();
-            stripRect.anchorMin = new Vector2(0.5f, 1f);
-            stripRect.anchorMax = new Vector2(0.5f, 1f);
-            stripRect.pivot = new Vector2(0.5f, 1f);
-            stripRect.anchoredPosition = new Vector2(0f, -1f);
-            stripRect.sizeDelta = new Vector2(96f, 2.5f);
-            accentStrip.GetComponent<Image>().raycastTarget = false;
+            // A speech bubble marks the chat even when the feed is empty.
+            GameObject icon = CreatePanel("ChatIcon", headerPlate.transform, MintColor);
+            SetRect(icon.GetComponent<RectTransform>(), new Vector2(0f, 0.5f),
+                new Vector2(27f, 2f), new Vector2(29f, 20f));
+            RopolyUiTheme.ApplyCard(icon.GetComponent<Image>(), MintColor);
+            icon.GetComponent<Image>().raycastTarget = false;
+            GameObject tail = CreatePanel("Tail", icon.transform, MintColor);
+            SetRect(tail.GetComponent<RectTransform>(), new Vector2(0.3f, 0f), Vector2.zero, new Vector2(7f, 7f));
+            tail.transform.localRotation = Quaternion.Euler(0f, 0f, 45f);
+            tail.GetComponent<Image>().raycastTarget = false;
+            for (int i = -1; i <= 1; i++)
+            {
+                GameObject dot = CreatePanel("Dot", icon.transform, PanelColor);
+                SetRect(dot.GetComponent<RectTransform>(), new Vector2(0.5f, 0.5f),
+                    new Vector2(i * 6f, 0f), new Vector2(3f, 3f));
+                dot.GetComponent<Image>().raycastTarget = false;
+            }
 
-            CreateText(
-                "Title",
-                headerPlate.transform,
-                "GROUP CHAT",
-                17f,
-                FontStyles.Bold,
-                TextAlignmentOptions.Left,
-                new Vector2(-46f, 10f),
-                new Vector2(228f, 24f),
-                Color.white);
+            CreateText("Title", headerPlate.transform, "Group chat", 20f, FontStyles.Bold,
+                TextAlignmentOptions.Left, new Vector2(-60f, 9f), new Vector2(132f, 28f), Color.white);
+            _subtitleText = CreateText("Subtitle", headerPlate.transform, "All players", 12f, FontStyles.Normal,
+                TextAlignmentOptions.Left, new Vector2(-52f, -12f), new Vector2(148f, 18f), TextMutedColor);
 
-            _subtitleText = CreateText(
-                "Subtitle",
-                headerPlate.transform,
-                "ALL PLAYERS",
-                10f,
-                FontStyles.Bold,
-                TextAlignmentOptions.Left,
-                new Vector2(-46f, -12f),
-                new Vector2(228f, 16f),
-                MintColor);
-
+            BuildSenderButton(headerPlate.transform);
             GameObject minObj = CreatePanel("MinimizeButton", headerPlate.transform, PillInactiveColor);
             SetRect(minObj.GetComponent<RectTransform>(), new Vector2(1f, 0.5f),
                 new Vector2(-24f, 0f), new Vector2(30f, 28f));
@@ -377,8 +369,8 @@ namespace Ropoly.Presentation.Chat
             RectTransform feedBgRect = feedBg.GetComponent<RectTransform>();
             feedBgRect.anchorMin = Vector2.zero;
             feedBgRect.anchorMax = Vector2.one;
-            feedBgRect.offsetMin = new Vector2(14f, 108f);
-            feedBgRect.offsetMax = new Vector2(-14f, -76f);
+            feedBgRect.offsetMin = new Vector2(8f, 99f);
+            feedBgRect.offsetMax = new Vector2(-8f, -66f);
             RopolyUiTheme.ApplyCard(feedBg.GetComponent<Image>(), FeedBgColor);
 
             GameObject viewportObj = new GameObject("Viewport", typeof(RectTransform), typeof(Image), typeof(RectMask2D));
@@ -387,7 +379,7 @@ namespace Ropoly.Presentation.Chat
             vpRect.anchorMin = Vector2.zero;
             vpRect.anchorMax = Vector2.one;
             vpRect.offsetMin = new Vector2(8f, 8f);
-            vpRect.offsetMax = new Vector2(-16f, -8f);
+            vpRect.offsetMax = new Vector2(-12f, -6f);
             viewportObj.GetComponent<Image>().color = new Color(0f, 0f, 0f, 0.004f);
 
             GameObject contentObj = new GameObject("Content", typeof(RectTransform));
@@ -401,7 +393,7 @@ namespace Ropoly.Presentation.Chat
 
             VerticalLayoutGroup vlg = contentObj.AddComponent<VerticalLayoutGroup>();
             vlg.padding = new RectOffset(2, 2, 2, 4);
-            vlg.spacing = 7f;
+            vlg.spacing = 6f;
             vlg.childAlignment = TextAnchor.UpperCenter;
             vlg.childControlWidth = true;
             vlg.childControlHeight = true;
@@ -446,9 +438,9 @@ namespace Ropoly.Presentation.Chat
             _emptyHintText = CreateText(
                 "EmptyHint",
                 feedBg.transform,
-                "GROUP CHAT READY\nSAY HELLO OR TAP A QUICK REACTION",
-                11.5f,
-                FontStyles.Bold,
+                "Start the conversation",
+                14f,
+                FontStyles.Normal,
                 TextAlignmentOptions.Center,
                 Vector2.zero,
                 new Vector2(280f, 44f),
@@ -456,6 +448,34 @@ namespace Ropoly.Presentation.Chat
 
             BuildQuickReactionsRow();
             BuildComposeBar();
+        }
+
+        private void BuildSenderButton(Transform header)
+        {
+            _senderChipObj = CreatePanel("SenderCycleChip", header, PillInactiveColor);
+            SetRect(_senderChipObj.GetComponent<RectTransform>(), new Vector2(1f, 0.5f),
+                new Vector2(-102f, 0f), new Vector2(104f, 32f));
+            Button senderBtn = _senderChipObj.AddComponent<Button>();
+            senderBtn.targetGraphic = _senderChipObj.GetComponent<Image>();
+            RopolyUiTheme.ApplyButton(senderBtn, PillInactiveColor, usePill: true);
+            senderBtn.onClick.AddListener(() =>
+            {
+                _onCycleLocalSender?.Invoke();
+                RefreshSenderChip();
+            });
+            _senderChipText = CreateText(
+                "ChipText",
+                _senderChipObj.transform,
+                "As Player 1",
+                12f,
+                FontStyles.Bold,
+                TextAlignmentOptions.Center,
+                Vector2.zero,
+                new Vector2(94f, 26f),
+                MintColor);
+            _senderChipText.textWrappingMode = TextWrappingModes.NoWrap;
+            _senderChipText.overflowMode = TextOverflowModes.Truncate;
+            _senderChipObj.SetActive(false);
         }
 
         private void BuildQuickReactionsRow()
@@ -466,7 +486,7 @@ namespace Ropoly.Presentation.Chat
             rowRect.anchorMin = new Vector2(0.5f, 0f);
             rowRect.anchorMax = new Vector2(0.5f, 0f);
             rowRect.pivot = new Vector2(0.5f, 0f);
-            rowRect.anchoredPosition = new Vector2(0f, 64f);
+            rowRect.anchoredPosition = new Vector2(0f, 59f);
             rowRect.sizeDelta = new Vector2(336f, 30f);
 
             HorizontalLayoutGroup hLayout = rowObj.AddComponent<HorizontalLayoutGroup>();
@@ -476,30 +496,6 @@ namespace Ropoly.Presentation.Chat
             hLayout.childControlHeight = true;
             hLayout.childForceExpandWidth = true;
             hLayout.childForceExpandHeight = true;
-
-            _senderChipObj = CreatePanel("SenderCycleChip", rowObj.transform, PillInactiveColor);
-            Button senderBtn = _senderChipObj.AddComponent<Button>();
-            senderBtn.targetGraphic = _senderChipObj.GetComponent<Image>();
-            RopolyUiTheme.ApplyButton(senderBtn, PillInactiveColor, usePill: true);
-            senderBtn.onClick.AddListener(() =>
-            {
-                _onCycleLocalSender?.Invoke();
-                RefreshSenderChip();
-            });
-            LayoutElement chipLayout = _senderChipObj.AddComponent<LayoutElement>();
-            chipLayout.preferredWidth = 110f;
-            chipLayout.minWidth = 96f;
-            _senderChipText = CreateText(
-                "ChipText",
-                _senderChipObj.transform,
-                "AS: PLAYER 1",
-                9.5f,
-                FontStyles.Bold,
-                TextAlignmentOptions.Center,
-                Vector2.zero,
-                new Vector2(104f, 26f),
-                MintColor);
-            _senderChipObj.SetActive(false);
 
             for (int i = 0; i < QuickReactions.Length; i++)
             {
@@ -514,7 +510,7 @@ namespace Ropoly.Presentation.Chat
                     "Label",
                     pill.transform,
                     reaction,
-                    10.5f,
+                    12f,
                     FontStyles.Bold,
                     TextAlignmentOptions.Center,
                     Vector2.zero,
@@ -532,7 +528,7 @@ namespace Ropoly.Presentation.Chat
             cRect.anchorMin = new Vector2(0.5f, 0f);
             cRect.anchorMax = new Vector2(0.5f, 0f);
             cRect.pivot = new Vector2(0.5f, 0f);
-            cRect.anchoredPosition = new Vector2(0f, 14f);
+            cRect.anchoredPosition = new Vector2(0f, 10f);
             cRect.sizeDelta = new Vector2(336f, 42f);
 
             // Input Field
@@ -556,8 +552,8 @@ namespace Ropoly.Presentation.Chat
             TMP_Text placeholder = CreateText(
                 "Placeholder",
                 textArea.transform,
-                "Message everyone...",
-                12f,
+                "Message the group...",
+                14f,
                 FontStyles.Normal,
                 TextAlignmentOptions.MidlineLeft,
                 Vector2.zero,
@@ -569,7 +565,7 @@ namespace Ropoly.Presentation.Chat
                 "Text",
                 textArea.transform,
                 string.Empty,
-                12f,
+                14f,
                 FontStyles.Normal,
                 TextAlignmentOptions.MidlineLeft,
                 Vector2.zero,
@@ -587,11 +583,11 @@ namespace Ropoly.Presentation.Chat
                 _inputField.fontAsset = _font;
             }
 
-            _inputField.pointSize = 12f;
+            _inputField.pointSize = 14f;
             _inputField.characterLimit = GroupChatHistory.MaxMessageLength;
             _inputField.lineType = TMP_InputField.LineType.SingleLine;
             _inputField.caretColor = MintColor;
-            _inputField.selectionColor = new Color(0.455f, 0.255f, 0.925f, 0.45f);
+            _inputField.selectionColor = new Color(MintColor.r, MintColor.g, MintColor.b, 0.32f);
             _inputField.onSubmit.AddListener(_ => SubmitCurrentInput());
 
             // Send Button
@@ -605,13 +601,15 @@ namespace Ropoly.Presentation.Chat
             Button sendBtn = sendObj.AddComponent<Button>();
             sendBtn.targetGraphic = sendObj.GetComponent<Image>();
             RopolyUiTheme.ApplyButton(sendBtn, EmeraldColor, usePill: true);
+            sendBtn.interactable = false;
+            _inputField.onValueChanged.AddListener(value => sendBtn.interactable = !string.IsNullOrWhiteSpace(value));
             sendBtn.onClick.AddListener(SubmitCurrentInput);
 
             TMP_Text sendLabel = CreateText(
                 "Label",
                 sendObj.transform,
-                "SEND",
-                12f,
+                "Send",
+                15f,
                 FontStyles.Bold,
                 TextAlignmentOptions.Center,
                 Vector2.zero,
@@ -636,7 +634,7 @@ namespace Ropoly.Presentation.Chat
             _minimizedLabelText = CreateText(
                 "Label",
                 _minimizedBar.transform,
-                "GROUP CHAT",
+                "Group chat",
                 13f,
                 FontStyles.Bold,
                 TextAlignmentOptions.Left,
@@ -738,30 +736,11 @@ namespace Ropoly.Presentation.Chat
 
         private void CreateSystemBubble(ChatMessageEntry entry)
         {
-            GameObject bubble = CreatePanel("SysBubble", _contentRect, SystemBubbleColor);
-            RopolyUiTheme.ApplyCard(bubble.GetComponent<Image>(), SystemBubbleColor);
-            bubble.GetComponent<Image>().raycastTarget = false;
-
-            VerticalLayoutGroup layout = bubble.AddComponent<VerticalLayoutGroup>();
-            layout.padding = new RectOffset(10, 10, 6, 6);
-            layout.childControlWidth = true;
-            layout.childControlHeight = true;
-            layout.childForceExpandWidth = true;
-            layout.childForceExpandHeight = false;
-
-            TMP_Text txt = CreateText(
-                "SystemText",
-                bubble.transform,
-                entry.Text,
-                14f,
-                FontStyles.Normal,
-                TextAlignmentOptions.Center,
-                Vector2.zero,
-                Vector2.zero,
-                MintColor);
-            txt.textWrappingMode = TextWrappingModes.Normal;
-
-            _messageItems.Add(bubble);
+            TMP_Text notice = CreateText("SystemNotice", _contentRect, entry.Text, 13f, FontStyles.Normal,
+                TextAlignmentOptions.Center, Vector2.zero, Vector2.zero, TextMutedColor);
+            notice.margin = new Vector4(5f, 4f, 5f, 4f);
+            notice.textWrappingMode = TextWrappingModes.Normal;
+            _messageItems.Add(notice.gameObject);
         }
 
         private void CreatePlayerBubble(ChatMessageEntry entry)
@@ -769,13 +748,25 @@ namespace Ropoly.Presentation.Chat
             ChatSenderStyle style = GetSenderStyle(entry.SenderPlayerIndex, entry.SenderDisplayName);
             Color bg = style.IsLocalPlayer ? SelfBubbleColor : BubbleColor;
 
-            GameObject bubble = CreatePanel($"Msg_{_messageItems.Count}", _contentRect, bg);
-            RopolyUiTheme.ApplyCard(bubble.GetComponent<Image>(), bg);
-            bubble.GetComponent<Image>().pixelsPerUnitMultiplier = 2.6f;
-            bubble.GetComponent<Image>().raycastTarget = false;
+            GameObject row = new GameObject("MessageRow", typeof(RectTransform), typeof(HorizontalLayoutGroup));
+            row.transform.SetParent(_contentRect, false);
+            var alignment = row.GetComponent<HorizontalLayoutGroup>();
+            alignment.childAlignment = style.IsLocalPlayer ? TextAnchor.UpperRight : TextAnchor.UpperLeft;
+            alignment.childControlWidth = alignment.childControlHeight = true;
+            alignment.childForceExpandWidth = alignment.childForceExpandHeight = false;
+
+            GameObject bubble = new GameObject("Message", typeof(RectTransform));
+            bubble.transform.SetParent(row.transform, false);
+            GameObject background = CreatePanel("Background", bubble.transform, bg);
+            Image image = background.GetComponent<Image>();
+            RopolyUiTheme.ApplyCard(image, bg);
+            image.pixelsPerUnitMultiplier = 2.6f;
+            image.raycastTarget = false;
+            Stretch(image.rectTransform);
+            background.AddComponent<LayoutElement>().ignoreLayout = true;
 
             VerticalLayoutGroup layout = bubble.AddComponent<VerticalLayoutGroup>();
-            layout.padding = new RectOffset(14, 10, 7, 8);
+            layout.padding = new RectOffset(11, 11, 6, 7);
             layout.spacing = 3f;
             layout.childAlignment = TextAnchor.UpperLeft;
             layout.childControlWidth = true;
@@ -783,19 +774,6 @@ namespace Ropoly.Presentation.Chat
             layout.childForceExpandWidth = true;
             layout.childForceExpandHeight = false;
 
-            // Colored left stripe matching sender's creature color
-            GameObject stripe = CreatePanel("AccentStripe", bubble.transform, style.AccentColor);
-            RectTransform sRect = stripe.GetComponent<RectTransform>();
-            sRect.anchorMin = new Vector2(0f, 0f);
-            sRect.anchorMax = new Vector2(0f, 1f);
-            sRect.pivot = new Vector2(0f, 0.5f);
-            sRect.offsetMin = new Vector2(3f, 6f);
-            sRect.offsetMax = new Vector2(6f, -6f);
-            stripe.GetComponent<Image>().raycastTarget = false;
-            LayoutElement stripeIgnore = stripe.AddComponent<LayoutElement>();
-            stripeIgnore.ignoreLayout = true;
-
-            // Top header line: avatar dot + sender name + timestamp
             GameObject topRow = new GameObject("Header", typeof(RectTransform));
             topRow.transform.SetParent(bubble.transform, false);
             HorizontalLayoutGroup topLayout = topRow.AddComponent<HorizontalLayoutGroup>();
@@ -806,8 +784,8 @@ namespace Ropoly.Presentation.Chat
             topLayout.childForceExpandWidth = false;
             topLayout.childForceExpandHeight = false;
             LayoutElement topLe = topRow.AddComponent<LayoutElement>();
-            topLe.preferredHeight = 16f;
-            topLe.minHeight = 16f;
+            topLe.preferredHeight = 18f;
+            topLe.minHeight = 18f;
 
             GameObject dotObj = CreatePanel("Dot", topRow.transform, style.AccentColor);
             dotObj.GetComponent<RectTransform>().sizeDelta = new Vector2(10f, 10f);
@@ -820,12 +798,11 @@ namespace Ropoly.Presentation.Chat
             dotLe.minWidth = 10f;
             dotLe.minHeight = 10f;
 
-            string tag = style.IsBot ? " (BOT)" : (style.IsLocalPlayer ? " (YOU)" : string.Empty);
             TMP_Text nameLbl = CreateText(
                 "Sender",
                 topRow.transform,
-                $"{style.DisplayName}{tag}",
-                11f,
+                style.DisplayName,
+                12f,
                 FontStyles.Bold,
                 TextAlignmentOptions.Left,
                 Vector2.zero,
@@ -833,20 +810,38 @@ namespace Ropoly.Presentation.Chat
                 Color.Lerp(style.AccentColor, Color.white, 0.35f));
             LayoutElement nameLe = nameLbl.gameObject.AddComponent<LayoutElement>();
             nameLe.flexibleWidth = 1f;
+            nameLbl.textWrappingMode = TextWrappingModes.NoWrap;
+            nameLbl.overflowMode = TextOverflowModes.Truncate;
+
+            float roleWidth = 0f;
+            if (style.IsBot || style.IsLocalPlayer)
+            {
+                string role = style.IsBot ? "BOT" : "YOU";
+                Color ink = style.IsBot ? RopolyUiTheme.Brass : MintColor;
+                GameObject badge = CreatePanel("Role", topRow.transform, PanelColor);
+                RopolyUiTheme.ApplyCard(badge.GetComponent<Image>(), PanelColor);
+                badge.GetComponent<Image>().raycastTarget = false;
+                var size = badge.AddComponent<LayoutElement>();
+                size.minWidth = size.preferredWidth = 32f;
+                size.minHeight = size.preferredHeight = 16f;
+                CreateText("Label", badge.transform, role, 10f, FontStyles.Bold,
+                    TextAlignmentOptions.Center, Vector2.zero, new Vector2(32f, 16f), ink);
+                roleWidth = 38f;
+            }
 
             string localTime = entry.TimestampUtc.ToLocalTime().ToString("HH:mm");
             TMP_Text timeLbl = CreateText(
                 "Time",
                 topRow.transform,
                 localTime,
-                9.5f,
+                11f,
                 FontStyles.Normal,
                 TextAlignmentOptions.Right,
                 Vector2.zero,
                 Vector2.zero,
                 TextMutedColor);
             LayoutElement timeLe = timeLbl.gameObject.AddComponent<LayoutElement>();
-            timeLe.preferredWidth = 36f;
+            timeLe.minWidth = timeLe.preferredWidth = 36f;
 
             // Wrapped message body
             TMP_Text bodyLbl = CreateText(
@@ -861,7 +856,13 @@ namespace Ropoly.Presentation.Chat
                 TextLightColor);
             bodyLbl.textWrappingMode = TextWrappingModes.Normal;
 
-            _messageItems.Add(bubble);
+            float headerWidth = nameLbl.preferredWidth + roleWidth + 58f;
+            float bodyWidth = bodyLbl.GetPreferredValues(entry.Text, float.PositiveInfinity, float.PositiveInfinity).x;
+            var bubbleSize = bubble.AddComponent<LayoutElement>();
+            bubbleSize.flexibleWidth = 0f;
+            bubbleSize.minWidth = 0f;
+            bubbleSize.preferredWidth = Mathf.Clamp(Mathf.Max(headerWidth, bodyWidth) + 22f, 146f, 281f);
+            _messageItems.Add(row);
         }
 
         private ChatSenderStyle GetSenderStyle(int playerIndex, string fallbackName)
@@ -934,6 +935,7 @@ namespace Ropoly.Presentation.Chat
                 tmp.font = _font;
             }
 
+            tmp.richText = false;
             tmp.text = content;
             tmp.fontSize = size;
             tmp.fontStyle = style;
